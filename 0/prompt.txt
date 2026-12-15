@@ -1,0 +1,23 @@
+<cross-session-message from="local_f2e5a1db-60e8-4cad-99af-fc5a183937cd" from-name="Hackathon AgenticAI instructions">
+Please commit what works on `web-ui` now, then stop: the user is splitting this project into two repos and wants the Chief of Staff idea finished first.
+
+The user wrote: "I want to peruse both the LeetCode tutor *and* the chief of staff ideas. Can you split them into two repos? I want to finish the chief of staff idea first."
+
+- Pattern Coach moves to a new `pattern-coach` repo. This folder and `chief-of-staff-agent` stay for the Chief of Staff.
+- Commit your current edits on `web-ui` locally so Entire saves the checkpoint. Don't push, don't open a pull request, and don't start more features or paid model calls.
+- Stop any server you started, and leave the working tree clean and on `web-ui`. I'll carry the branch over to the new repo locally.
+- Report what works, what you checked with the real memory, what is unfinished, and how to start the page. The page may be reused for the Chief of Staff, so say which parts are specific to coaching.
+</cross-session-message>
+
+---
+
+Did I copy correctly?
+
+---
+
+Yes, fix both
+
+---
+
+PS D:\DProjects\AI\chief-of-staff-agent> uv run python -m pattern_coach web
+D:\DProjects\AI\chief-of-staff-agent\.venv\Scripts\python.exe: No module named pattern_coach

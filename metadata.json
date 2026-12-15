@@ -1,0 +1,59 @@
+{
+  "cli_version": "0.14.1",
+  "checkpoint_id": "01M9XRGQ9KJZQMKDRSSPRR5J6Q",
+  "strategy": "manual-commit",
+  "branch": "web-ui",
+  "checkpoints_count": 5,
+  "files_touched": [
+    ".gitignore",
+    "chief_of_staff/__init__.py",
+    "chief_of_staff/__main__.py",
+    "chief_of_staff/day.py",
+    "chief_of_staff/memory.py",
+    "chief_of_staff/page/app.js",
+    "chief_of_staff/page/index.html",
+    "chief_of_staff/page/style.css",
+    "chief_of_staff/web.py",
+    "data/attempts.json",
+    "data/topic_notes.md",
+    "pattern_coach/__init__.py",
+    "pattern_coach/__main__.py",
+    "pattern_coach/memory.py",
+    "pattern_coach/page/app.js",
+    "pattern_coach/page/index.html",
+    "pattern_coach/page/style.css",
+    "pattern_coach/web.py",
+    "prototype/coding-tutor.html",
+    "tests/test_day.py"
+  ],
+  "sessions": [
+    {
+      "metadata": "/0/metadata.json",
+      "transcript": "/0/full.jsonl",
+      "compact_transcript": "/0/transcript.jsonl",
+      "content_hash": "/0/content_hash.txt",
+      "prompt": "/0/prompt.txt"
+    }
+  ],
+  "token_usage": {
+    "input_tokens": 48,
+    "cache_creation_tokens": 42467,
+    "cache_read_tokens": 4707669,
+    "output_tokens": 18606,
+    "api_call_count": 23
+  },
+  "redaction": {
+    "replacements": 32,
+    "layers": {
+      "betterleaks": 0,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 2,
+      "credentialed_uri": 0,
+      "entropy": 26,
+      "key_context": 4,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  }
+}
