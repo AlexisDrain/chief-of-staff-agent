@@ -71,7 +71,7 @@ Pattern Coach session that was open at the same time. The session that made them
   on Thursdays" names no date that Cognee could link. The clash came from our own time check.
 - **Changed:** the page draws Cognee's links as they are, adds the missing one dashed, and says that it is
   ours. It uses three columns in order of time, so it also reads on a phone.
-  Checkpoint `GRAPHCHECKPOINT`.
+  Checkpoint `01M9XZ70RGGEBQ7SHHQQ87XRJ7`.
 
 The entries below are from the coding coach. The first two still apply to this app.
 
