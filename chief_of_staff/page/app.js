@@ -3,7 +3,7 @@ const $ = id => document.getElementById(id);
 const draftBox = $('draftBox');
 const wide = matchMedia('(min-width:900px)');  // the same width as in style.css
 const clashDays = new Set();  // days prepared on this page that had a clash
-let working = false, domains = [], today = '', month = '', dated = {}, weekly = {}, shown = null;  // shown: the day on the page, {date, name}
+let working = false, domains = [], saved = [], today = '', month = '', dated = {}, weekly = {}, shown = null;  // shown: the day on the page, {date, name}
 
 function el(tag, cls, text) {
   const e = document.createElement(tag);
@@ -200,6 +200,7 @@ async function prep() {
 
 async function showStart() {
   const start = await call('/api/start');
+  saved = start.corrections;
   domains = start.domains;
   ({today, dated, weekly} = start);
   $('text').maxLength = start.limit;
@@ -372,4 +373,20 @@ theme(localStorage.getItem('theme') === 'light' ? 'light' : 'dark');
 // Opens the device's own share window, where the user picks a messaging app and sends it there.
 $('share').hidden = !navigator.share;
 $('share').onclick = () => navigator.share({text: $('message').textContent}).catch(() => {});
+// Another app can add something through MCP. Looking is free, so the open page checks by itself.
+setInterval(async () => {
+  if (working || document.hidden || !shown) return;
+  let start;
+  try { start = await call('/api/start'); } catch { return; }
+  const key = c => c.title + c.text, before = new Set(saved.map(key));
+  const added = start.corrections.filter(c => !before.has(key(c)));
+  // Something else may have started meanwhile. Then the next check finds it.
+  if (working || (!added.length && start.corrections.length === saved.length)) return;
+  clashDays.clear();
+  await showStart();
+  const date = added.length && added[0].text.match(/\d{4}-\d\d-\d\d/);
+  choose(date ? date[0] : shown.date);
+  status($('prepStatus'), 'done', added.length
+    ? `New from another app: “${added[0].text}”. Prep the day to see it.` : 'Memory has changed. Prep the day again.');
+}, 3000);
 showStart().catch(error => status($('prepStatus'), 'error', error.message));

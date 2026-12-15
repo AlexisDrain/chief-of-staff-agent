@@ -68,6 +68,11 @@ uv run python -m chief_of_staff prep thursday
 }
 ```
 
+Try it: open the page, then tell the AI app "Add to my Chief of Staff: dentist appointment for Mia
+this Friday at 12:30 PM". Within a few seconds the open page moves to Friday and shows the new entry.
+Prep Friday, and the dentist clashes with the team lunch. This worked with Claude in a real run. In
+Claude Desktop the JSON goes into `claude_desktop_config.json`, and the app has to be restarted.
+
 ### Cognee's own MCP server
 
 Cognee's official MCP server can work on the same memory, so any MCP app can save to it and search it
