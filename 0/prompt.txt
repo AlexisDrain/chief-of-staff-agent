@@ -1,0 +1,15 @@
+<task-notification>
+<task-id>bawl83bcz</task-id>
+<tool-use-id>toolu_016dRXdu26hBmNs73UqLWdu4</tool-use-id>
+<output-file>C:\Users\alexi\AppData\Local\Temp\claude\6a068c518910e2ba\43b01323-eeea-460a-a5f4-7481ee8e85dd\tasks\bawl83bcz.output</output-file>
+<status>completed</status>
+<summary>Background command "Install Cognee's MCP server in a separate scratch environment" completed (exit code 0)</summary>
+</task-notification>
+
+---
+
+I guess I don't like the horizontal layout. Sorry. Can you make it vertical only? Also. I don't like how the boxes have different heights.
+
+---
+
+I guess if the layout is vertical, then the boxes can have different heights.
