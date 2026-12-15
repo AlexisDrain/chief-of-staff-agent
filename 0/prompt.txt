@@ -1,0 +1,1 @@
+Can you do this: "An AI app such as Claude Desktop"? I want to be able to add an event through the MCP server as a demo.
