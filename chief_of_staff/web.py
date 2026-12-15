@@ -20,7 +20,7 @@ from starlette.responses import FileResponse, JSONResponse, Response
 from starlette.routing import Route
 
 from chief_of_staff.calendar_file import calendar
-from chief_of_staff.day import Commitment, InputProblem, find_day, resolve_day, tidy
+from chief_of_staff.day import Commitment, InputProblem, find_day, mentions, resolve_day, tidy
 
 HOST = "127.0.0.1"
 PAGE = Path(__file__).resolve().parent / "page"
@@ -124,9 +124,13 @@ def create_app(memory) -> Starlette:
         return {"remembered": text, "day": day and {"date": day.isoformat(), "name": f"{day:%A}"}}
 
     async def read_start() -> dict:
+        saved = await memory.stored()
+        dated, weekly = mentions(saved)
         return {
             "today": date.today().isoformat(),
-            "corrections": [asdict(p) for p in await memory.stored() if p.domain == "correction"],
+            "dated": dated,
+            "weekly": weekly,
+            "corrections": [asdict(p) for p in saved if p.domain == "correction"],
             "limit": memory.MAX_CORRECTION,
             "domains": list(dict.fromkeys(memory.SOURCES.values())),
         }

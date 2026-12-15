@@ -20,17 +20,34 @@ button:hover{border-color:var(--soft)}
 button:disabled{opacity:.5;cursor:default}
 button.main{width:100%;min-height:52px;border-color:var(--main);border-radius:26px;background:var(--main);color:var(--onmain);font-size:18px}
 button.main:hover:enabled{background:color-mix(in srgb,var(--main) 85%,var(--card))}
-:focus-visible,#dateBox:focus-within{outline:3px solid #6f9bea;outline-offset:2px}
+:focus-visible{outline:3px solid #6f9bea;outline-offset:2px}
 
 /* The day: its name, its date below, and an arrow on each side. */
 #prepForm{margin:10px 0 22px;text-align:center}
 #date{display:flex;justify-content:space-between;align-items:center;margin-bottom:14px}
 #date h2{font-size:27px}
 .arrow{width:48px;height:48px;padding:0 0 4px;border-color:transparent;background:none;font-size:30px;font-weight:400;line-height:1}
-#dateBox{position:relative;display:inline-block;margin-top:2px;padding:4px 10px;border-radius:8px;color:var(--soft);cursor:pointer}
-#dateBox:hover{color:var(--ink)}
+#date>div{position:relative}
+#dateText{min-height:36px;margin-top:2px;padding:4px 10px;border-color:transparent;border-radius:8px;background:none;color:var(--soft);font-weight:400}
+#dateText:hover{color:var(--ink)}
 #dateText::after{content:"▾";margin-left:8px}
-#pick{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
+/* A month, with up to three dots for how much memory says about a day. */
+#picker{position:absolute;z-index:1;top:calc(100% + 6px);left:50%;width:min(348px,calc(100vw - 24px));padding:10px 14px 14px;transform:translateX(-50%);background:var(--card);border:1px solid var(--line);border-radius:16px;box-shadow:0 12px 40px #0007}
+#monthBar{display:flex;justify-content:space-between;align-items:center}
+#weekdays,#month{display:grid;grid-template-columns:repeat(7,1fr)}
+#weekdays{margin-bottom:4px;font-size:13px;color:var(--soft)}
+#month button{min-height:44px;padding:3px 0;border-color:transparent;border-radius:10px;background:none;font-weight:400;line-height:1.25}
+#month button:hover{background:var(--tint)}
+#month .away{color:var(--soft)}
+#month .today{border-color:var(--soft)}
+#month .chosen{background:var(--main);color:var(--onmain);font-weight:650}
+.dots{display:flex;justify-content:center;gap:3px;height:6px;margin-top:2px}
+.dots i{width:6px;height:6px;border-radius:50%;background:var(--main)}
+.chosen .dots i{background:var(--onmain)}
+.clashes .dots i{background:var(--clash)}
+.chosen.clashes .dots i{background:#b52a17}
+#peek{height:124px;margin-top:10px;padding-top:10px;border-top:1px solid var(--line);overflow:hidden;text-align:left;font-size:14px;line-height:1.35}
+#peek p{overflow:hidden;margin-top:4px;color:var(--soft);white-space:nowrap;text-overflow:ellipsis}
 
 .status:not(:empty){margin-top:10px;color:var(--soft);overflow-wrap:anywhere}
 .status.error:not(:empty){color:var(--clash)}

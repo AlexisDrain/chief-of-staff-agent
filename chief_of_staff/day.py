@@ -109,6 +109,23 @@ def split_passages(source: str, domain: str, text: str, title: str = "") -> list
     return lines or ([Passage(source, domain, title, text.strip())] if text.strip() else [])
 
 
+def mentions(passages: list[Passage]) -> tuple[dict[str, list[str]], dict[int, list[str]]]:
+    """The stored sentences that name each date, and those about every Monday (0) to Sunday (6).
+
+    A quick look at how busy a day is, without a model. It can't tell a promise from a remark.
+    """
+    dated, weekly = {}, {}
+    for passage in passages:
+        for sentence in filter(None, re.split(r"(?<=[.!?])\s+|\n+", passage.text)):
+            dates = set(re.findall(r"\b\d{4}-\d\d-\d\d\b", sentence))
+            for found in dates:
+                dated.setdefault(found, []).append(sentence)
+            day, repeats = find_day(sentence, date.today())
+            if repeats and not dates:
+                weekly.setdefault(day.weekday(), []).append(sentence)
+    return dated, weekly
+
+
 CLOCK = re.compile(
     r"(?<![\d:-])(?P<hour>\d{1,2})(?!\d)(?::(?P<minute>\d\d))?\s*(?P<half>[ap]\.?m\b)?", re.IGNORECASE
 )

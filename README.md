@@ -109,6 +109,8 @@ The tests need no key or network: `uv run python -m unittest discover -s tests`
   words and the times, but it can't notice a commitment that the model missed.
 - Times written as words, such as "half past three", can't be confirmed and count as unknown.
 - Only the first clash of a day gets a draft.
+- The dots in the calendar count the stored sentences that name a day. They are a quick look without
+  a model, so a remark counts as much as a promise, and a sentence without a date is not counted.
 - Only one program can open the memory at a time, so stop the page before using the other commands.
 - With an Opus model, a prep took 7 to 11 seconds on the page, a draft 3 to 5 more, and
   saving a correction 7 to 26.

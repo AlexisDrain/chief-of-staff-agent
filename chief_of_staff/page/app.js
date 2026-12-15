@@ -1,7 +1,8 @@
 // Shows what the server recalled. All text is added with textContent, so it can't run as HTML.
 const $ = id => document.getElementById(id);
 const draftBox = $('draftBox');
-let working = false, domains = [], today = '', shown = null;  // shown: the day on the page, {date, name}
+const clashDays = new Set();  // days prepared on this page that had a clash
+let working = false, domains = [], today = '', month = '', dated = {}, weekly = {}, shown = null;  // shown: the day on the page, {date, name}
 
 function el(tag, cls, text) {
   const e = document.createElement(tag);
@@ -33,7 +34,7 @@ async function call(path, body) {
 async function work(box, text, task) {
   if (working) return false;
   working = true;
-  const buttons = document.querySelectorAll('button:not(.card, #theme), #pick'), start = Date.now();
+  const buttons = document.querySelectorAll('button:not(.card, #theme)'), start = Date.now();
   const seconds = () => `${Math.round((Date.now() - start) / 1000)} s`;
   buttons.forEach(b => b.disabled = true);
   // Screen readers skip the clock, or they would read every second aloud.
@@ -179,6 +180,7 @@ async function prep() {
     const found = await call('/api/prep', {day: day.date});
     show(found);
     clash = found.clashes.length > 0;
+    if (clash) clashDays.add(day.date); else clashDays.delete(day.date);
     return 'Recalled';
   });
   if (!ready || !clash) return;
@@ -197,7 +199,7 @@ async function prep() {
 async function showStart() {
   const start = await call('/api/start');
   domains = start.domains;
-  today = start.today;
+  ({today, dated, weekly} = start);
   $('text').maxLength = start.limit;
   $('corrections').replaceChildren(...start.corrections.map(c => {
     const item = el('li', '', c.text);
@@ -215,12 +217,60 @@ function later(date, days) {
   return day.toISOString().slice(0, 10);
 }
 
+// The stored sentences about a day. Something weekly counts from today on.
+function notes(date) {
+  const weekday = (new Date(`${date}T12:00Z`).getUTCDay() + 6) % 7;  // Monday is 0
+  return [...(dated[date] || []), ...(date >= today && weekly[weekday] || [])];
+}
+
+function amount(date) {
+  const count = notes(date).length;
+  return (count ? `${count} note${count > 1 ? 's' : ''}` : 'Nothing in memory') + (clashDays.has(date) ? ', clash found' : '');
+}
+
+// What memory says about a day, below the month.
+function peek(date) {
+  const name = new Date(`${date}T12:00Z`).toLocaleDateString('en-US', {timeZone: 'UTC', weekday: 'long', month: 'short', day: 'numeric'});
+  const found = notes(date), more = found.length - 3;
+  $('peek').replaceChildren(el('b', '', `${name}: ${amount(date)}`), ...found.slice(0, 3).map(text => el('p', '', text)),
+    ...(more > 0 ? [el('p', '', `and ${more} more`)] : []));
+}
+
+// Six weeks from a Sunday, so the calendar keeps its height.
+function drawMonth(date) {
+  month = date.slice(0, 8) + '01';
+  const first = later(month, -new Date(`${month}T12:00Z`).getUTCDay());
+  $('monthName').textContent = new Date(`${month}T12:00Z`).toLocaleDateString('en-US', {timeZone: 'UTC', month: 'long', year: 'numeric'});
+  $('month').replaceChildren(...Array.from({length: 42}, (_, i) => {
+    const day = later(first, i), box = el('button', '', String(+day.slice(8))), dots = el('span', 'dots');
+    box.type = 'button';
+    box.dataset.date = day;
+    box.classList.toggle('away', day.slice(0, 7) !== month.slice(0, 7));
+    box.classList.toggle('today', day === today);
+    box.classList.toggle('chosen', day === shown.date);
+    box.classList.toggle('clashes', clashDays.has(day));
+    const count = notes(day).length;  // 1 to 2, 3 to 4, 5 or more
+    dots.append(...Array.from({length: Math.min(3, Math.ceil(count / 2))}, () => el('i')));
+    box.append(dots);
+    box.setAttribute('aria-label', `${new Date(`${day}T12:00Z`).toLocaleDateString('en-US', {timeZone: 'UTC', dateStyle: 'full'})}, ${amount(day)}`);
+    box.onclick = () => { choose(day); pick(false); };
+    box.onmouseenter = box.onfocus = () => peek(day);
+    return box;
+  }));
+}
+
+function pick(on, focus = true) {
+  $('picker').hidden = !on;
+  $('dateText').setAttribute('aria-expanded', on);
+  if (on) { drawMonth(shown.date); peek(shown.date); }
+  if (focus) (on ? document.querySelector('#month .chosen') : $('dateText')).focus();
+}
+
 // Goes to a day. What was recalled for another day leaves the page.
 function choose(date) {
   const say = parts => new Date(`${date}T12:00Z`).toLocaleDateString('en-US', {timeZone: 'UTC', ...parts});
   const near = {[today]: ' · Today', [later(today, 1)]: ' · Tomorrow'}[date] || '';
   shown = {date, name: say({weekday: 'long'})};
-  $('pick').value = date;
   $('dayName').textContent = shown.name;
   $('dateText').textContent = say({month: 'short', day: 'numeric', year: 'numeric'}) + near;
   $('prep').textContent = `Prep me for ${shown.name}`;
@@ -241,8 +291,22 @@ $('addHere').onclick = () => {
 };
 $('before').onclick = () => choose(later(shown.date, -1));
 $('after').onclick = () => choose(later(shown.date, 1));
-$('pick').onchange = () => choose($('pick').value || shown.date);
-$('pick').onclick = () => $('pick').showPicker?.();
+$('dateText').onclick = () => pick($('picker').hidden);
+$('monthBefore').onclick = () => drawMonth(later(month, -1));
+$('monthAfter').onclick = () => drawMonth(later(month, 31));
+$('picker').onkeydown = event => {
+  if (event.key === 'Escape') return pick(false);
+  const step = {ArrowLeft: -1, ArrowRight: 1, ArrowUp: -7, ArrowDown: 7}[event.key];
+  const from = event.target.dataset.date;
+  if (!step || !from) return;
+  event.preventDefault();
+  const to = later(from, step);
+  if (to.slice(0, 7) !== month.slice(0, 7)) drawMonth(to);
+  document.querySelector(`#month [data-date="${to}"]`).focus();
+};
+document.addEventListener('pointerdown', event => {
+  if (!$('picker').hidden && !$('date').contains(event.target)) pick(false, false);
+});
 $('prepForm').onsubmit = event => {
   event.preventDefault();
   if (shown) prep();
@@ -255,6 +319,7 @@ $('correctForm').onsubmit = async event => {
   const saved = await work($('correctStatus'), 'Adding it to memory. This takes about 10 seconds.', async () => {
     const answer = await call('/api/corrections', {text});
     day = answer.day;
+    clashDays.clear();  // it may have changed any day
     event.target.reset();
     await showStart();
     // What is on the page was recalled before this was known.
