@@ -113,3 +113,4 @@ The entries below are from the coding coach. The first two still apply to this a
   starting on Monday). When they agree, the date is used. When they differ, nothing is saved: the
   page asks "Did you mean Fri, Dec 18 or Fri, Dec 25?" and saves the note with the chosen date, and
   the MCP tool names both dates. "Last <weekday>" is still refused.
+  Checkpoint `01M9XXAVBWHJ2DW9G8AJ5GG1TF`.
