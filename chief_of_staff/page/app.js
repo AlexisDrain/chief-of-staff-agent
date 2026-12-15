@@ -134,7 +134,7 @@ async function prep(day) {
   $('result').hidden = $('draft').hidden = true;
   shown = day;
   let clash = false;
-  const ready = await work($('prepStatus'), `Recalling ${day.name} from memory. This takes 10 to 20 seconds.`, async () => {
+  const ready = await work($('prepStatus'), `Recalling ${day.name} from memory. This takes about 10 seconds.`, async () => {
     const found = await call('/api/prep', {day: day.date});
     show(found);
     clash = found.clashes.length > 0;
@@ -187,7 +187,7 @@ $('correctForm').onsubmit = async event => {
   event.preventDefault();
   const text = $('text').value.trim();
   if (!text) return;
-  const saved = await work($('correctStatus'), 'Adding it to memory. This takes 10 to 20 seconds.', async () => {
+  const saved = await work($('correctStatus'), 'Adding it to memory. This takes about 10 seconds.', async () => {
     await call('/api/corrections', {text});
     event.target.reset();
     await showStart();

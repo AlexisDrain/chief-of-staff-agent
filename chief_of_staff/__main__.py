@@ -105,9 +105,13 @@ def main() -> int:
     except Exception as error:
         from chief_of_staff.memory import MemoryProblem
 
-        if not isinstance(error, MemoryProblem):
-            raise
-        print(error, file=sys.stderr)
+        if isinstance(error, MemoryProblem):
+            message = str(error)
+        elif "Could not set lock" in str(error):
+            message = "Memory is open in another window. Stop the page or command there first."
+        else:  # only the type, because the message of a model error can hold settings
+            message = f"Something went wrong while using memory ({type(error).__name__}). Try again."
+        print(message, file=sys.stderr)
         return 1
     return 0
 

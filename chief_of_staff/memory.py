@@ -47,6 +47,7 @@ import cognee  # noqa: E402  (also loads .env)
 from cognee import SearchType  # noqa: E402
 from cognee.infrastructure.databases.exceptions import DatabaseNotCreatedError  # noqa: E402
 from cognee.infrastructure.files.utils.open_data_file import open_data_file  # noqa: E402
+from cognee.infrastructure.llm.config import get_llm_config  # noqa: E402
 from cognee.tasks.ingestion.data_item import DataItem  # noqa: E402
 
 PREP_PROMPT = """You read one person's memory: work notes, family chat and corrections they made.
@@ -75,6 +76,7 @@ message that person could send to solve it. "I" and "Me" in the context are that
   anything else on the list. Otherwise ask which other times work.
 - If the context shows something this person owes the receiver that day, confirm it in one sentence.
 - Give the reason only in general words, and keep private family details out of work messages.
+  Don't mention notes, lists or memory.
 - At most four short sentences, friendly and plain. No subject line and no placeholders.
 - to: the receiver's name. new_start and new_end: the suggested time as 24-hour HH:MM, or empty."""
 
@@ -230,6 +232,16 @@ async def stored() -> list[Passage]:
     return passages
 
 
+def _quick_answers():
+    """Less thinking per answer. In our runs it found the same commitments in less time."""
+    config = get_llm_config()
+    if config.llm_provider != "anthropic":  # other providers may not know this setting
+        return None
+    return config.model_copy(
+        update={"llm_args": {"reasoning_effort": "low", **(config.llm_args or {})}}
+    )
+
+
 async def _recall(question: str, prompt: str, shape: type[BaseModel]):
     results = await cognee.recall(
         question,
@@ -237,6 +249,7 @@ async def _recall(question: str, prompt: str, shape: type[BaseModel]):
         datasets=[DATASET],
         system_prompt=prompt,
         response_model=shape,
+        llm_config=_quick_answers(),
         # A session of its own, so the answer comes from stored memory, not from earlier chats.
         session_id=f"ask-{uuid4()}",
     )
