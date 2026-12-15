@@ -93,6 +93,8 @@ button.card:hover .toggle{text-decoration-thickness:2px}
 #draftBox{grid-column:1/-1}
 .panel h3{margin:0;color:var(--t,inherit)}
 .panel .note{margin:0 0 8px}
+#notes{display:grid;gap:10px;margin-top:14px}
+#notes .passage{margin:0}
 #notices li{margin-top:10px;padding:10px 12px;background:var(--ground);border:1px solid var(--line);border-radius:10px;font-size:15px}
 
 .passage{margin:0 0 10px;padding:8px 12px;border-radius:10px;font-size:15px;overflow-wrap:anywhere}
@@ -110,10 +112,10 @@ textarea{display:block;width:100%;margin-bottom:10px;padding:10px 12px;backgroun
 
 /* Desktop: the calendar stays open beside the day. */
 @media(min-width:900px){
-main{max-width:1240px;display:grid;grid-template-columns:348px minmax(0,1fr);grid-template-rows:auto auto auto 1fr;column-gap:24px}
+main{max-width:1240px;display:grid;grid-template-columns:348px minmax(0,1fr);grid-template-rows:auto auto auto auto 1fr;column-gap:24px}
 main>*{grid-column:2}
 header{grid-column:1/-1}
-#picker{position:sticky;top:22px;left:auto;grid-column:1;grid-row:2/5;align-self:start;width:auto;margin-top:14px;transform:none;box-shadow:none}
+#picker{position:sticky;top:22px;left:auto;grid-column:1;grid-row:2/6;align-self:start;width:auto;margin-top:14px;transform:none;box-shadow:none}
 #dateText::after{content:none}
 #prep{width:auto;min-width:300px}
 .slot{grid-template-columns:96px minmax(0,1fr)}
