@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Chief of Staff</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="/style.css">
+<script src="/app.js" defer></script>
+</head>
+<body>
+<main>
+  <header><h1>Chief of Staff</h1></header>
+
+  <form id="prepForm">
+    <fieldset>
+      <legend>Which day?</legend>
+      <div id="days"></div>
+    </fieldset>
+    <button class="main" type="submit" id="prep">Prep me</button>
+  </form>
+  <p class="status" id="prepStatus" role="status"></p>
+
+  <div id="result" hidden>
+    <section id="clash" aria-labelledby="clashTitle">
+      <h2 id="clashTitle">You can't be in both places</h2>
+      <div id="clashes"></div>
+      <h3>Suggested message</h3>
+      <p class="status" id="draftStatus" role="status"></p>
+      <div id="draft" hidden>
+        <p id="to"></p>
+        <blockquote id="message"></blockquote>
+        <p class="warn" id="draftWarning" hidden></p>
+        <button type="button" id="copy">Copy message</button>
+        <span class="note">Nothing is sent from here.</span>
+      </div>
+    </section>
+
+    <section aria-labelledby="dayTitle">
+      <h2 id="dayTitle"></h2>
+      <p id="verdict"></p>
+      <div class="sides" aria-hidden="true"><span class="work">Work</span><span class="family">Family</span></div>
+      <ol id="timeline"></ol>
+      <ul id="notices"></ul>
+    </section>
+
+    <section aria-labelledby="memoryTitle">
+      <h2 id="memoryTitle">The memory behind it</h2>
+      <div id="memory"></div>
+    </section>
+  </div>
+
+  <section aria-labelledby="correctTitle">
+    <h2 id="correctTitle">Put something right</h2>
+    <form id="correctForm">
+      <label for="text">I remember it from now on, also after a restart.</label>
+      <textarea id="text" rows="2" required></textarea>
+      <button type="submit">Remember this</button>
+    </form>
+    <p class="status" id="correctStatus" role="status"></p>
+    <div id="told" hidden><h3>What you told me</h3><ul id="corrections"></ul></div>
+  </section>
+</main>
+</body>
+</html>

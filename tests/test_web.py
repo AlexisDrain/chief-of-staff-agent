@@ -2,45 +2,47 @@
 
 import asyncio
 import unittest
+from datetime import date, time, timedelta
 
 import httpx
 from starlette.testclient import TestClient
 
-from pattern_coach import memory as real
-from pattern_coach.web import LIMITS, create_app
+from chief_of_staff import memory as real
+from chief_of_staff.day import Commitment, Passage, clashes, tidy
+from chief_of_staff.web import create_app
 
 URL = "http://127.0.0.1"
-ATTEMPT = {
-    "problem": "Subsets",
-    "topic": "Backtracking",
-    "result": "got stuck",
-    "mistake": "no undo.",
-}
+TODAY = date.today().isoformat()
 
 
 class FakeMemory:
     MemoryProblem, CogneeProblem = real.MemoryProblem, real.CogneeProblem
-    read_attempt = staticmethod(real.read_attempt)
-    is_named = staticmethod(real.is_named)
+    MAX_CORRECTION = real.MAX_CORRECTION
 
-    def __init__(self, error=None):
-        self.error, self.items, self.questions = error, [], []
-
-    def learner_name(self):
-        return "Robin"
+    def __init__(self, error=None, what="Choir"):
+        self.error, self.what, self.days, self.corrections = error, what, [], []
 
     async def stored(self):
-        return [p for text in self.items for p in real.split_passages("x", "attempt_history", text)]
+        return [Passage("correction", "correction", "Me", text) for text in self.corrections]
 
-    async def ask(self, question):
+    async def prep(self, day):
         if self.error:
             raise self.error
-        self.questions.append(question)
-        return real.Answer("Go back to Subsets.", ["x"], await self.stored())
+        self.days.append(day)
+        note = Passage("notes.md", "work", "Call", "Call at 3pm")
+        message = Passage("chat.md", "family", "Kim", "Choir at 3pm")
+        listed = [
+            Commitment("Call", "event", time(15), time(16), "Kim", [note]),
+            Commitment(self.what, "event", time(15) if self.corrections else None, None, "", [message]),
+        ]
+        return real.Prep(day, listed, clashes(listed), 0)
 
-    async def record_attempt(self, attempt):
-        self.items.append(real.attempt_sentence("Robin", {"date": "2026-12-15", **attempt}))
-        return self.items[-1]
+    async def draft(self, prep):
+        return real.Draft("Kim", "Could we move it?", [])
+
+    async def correct(self, text):
+        self.corrections.append(tidy(text, "Your correction", self.MAX_CORRECTION))
+        return self.corrections[-1]
 
 
 class PageTest(unittest.TestCase):
@@ -48,62 +50,63 @@ class PageTest(unittest.TestCase):
         self.memory = FakeMemory()
         self.client = TestClient(create_app(self.memory), base_url=URL)
 
-    def ask_with_error(self, error):
-        client = TestClient(create_app(FakeMemory(error)), base_url=URL)
-        return client.post("/api/ask", json={"question": "hi"})
+    def post(self, path, body):
+        return self.client.post(path, json=body)
 
-    def test_recorded_attempt_is_listed_and_shown_behind_the_answer(self):
-        self.assertEqual(self.client.post("/api/attempts", json=ATTEMPT).status_code, 200)
-        listed = self.client.get("/api/memory").json()["attempts"]
-        self.assertEqual(
-            [(a["problem"], a["topic"], a["mistake"]) for a in listed],
-            [("Subsets", "backtracking", "no undo")],
-        )
-        answer = self.client.post("/api/ask", json={"question": "What next?"}).json()
-        self.assertTrue(answer["passages"][0]["named"])
-        self.assertIn("Mistake: no undo.", answer["passages"][0]["text"])
+    def test_correction_turns_an_unknown_time_into_a_clash_with_a_draft(self):
+        before = self.post("/api/prep", {"day": "today"}).json()
+        self.assertEqual((before["clashes"], before["commitments"][1]["start"]), ([], None))
+        self.assertEqual(self.post("/api/draft", {"day": TODAY}).status_code, 409)
+
+        self.assertEqual(self.post("/api/corrections", {"text": "Choir is at 3pm"}).status_code, 200)
+        self.assertEqual(self.client.get("/api/start").json()["corrections"][0]["text"], "Choir is at 3pm")
+
+        after = self.post("/api/prep", {"day": TODAY}).json()
+        self.assertEqual(after["clashes"], [[0, 1]])
+        self.assertEqual([c["side"] for c in after["commitments"]], ["work", "family"])
+        self.assertEqual(after["commitments"][0]["passages"][0]["source"], "notes.md")
+        self.assertEqual(self.post("/api/draft", {"day": TODAY}).json()["to"], "Kim")
+
+    def test_draft_is_only_for_the_day_that_was_prepared(self):
+        self.memory.corrections.append("x")
+        self.post("/api/prep", {"day": TODAY})
+        other = (date.today() + timedelta(days=1)).isoformat()
+        self.assertEqual(self.post("/api/draft", {"day": other}).status_code, 409)
+        self.post("/api/corrections", {"text": "Something changed"})
+        self.assertEqual(self.post("/api/draft", {"day": TODAY}).status_code, 409)
 
     def test_bad_input_is_refused_and_never_reaches_memory(self):
         for path, body in [
-            ("/api/ask", {}),
-            ("/api/ask", {"question": "  \n "}),
-            ("/api/ask", {"question": 5}),
-            ("/api/ask", {"question": "x" * (LIMITS["question"] + 1)}),
-            ("/api/ask", ["not an object"]),
-            ("/api/attempts", {**ATTEMPT, "problem": ""}),
-            ("/api/attempts", {**ATTEMPT, "result": "great"}),
-            ("/api/attempts", {**ATTEMPT, "result": ["got stuck"]}),
-            ("/api/attempts", {**ATTEMPT, "mistake": "x" * (LIMITS["mistake"] + 1)}),
+            ("/api/prep", {}),
+            ("/api/prep", {"day": "someday"}),
+            ("/api/prep", {"day": 5}),
+            ("/api/prep", {"day": "x" * 1000}),
+            ("/api/prep", ["not an object"]),
+            ("/api/corrections", {}),
+            ("/api/corrections", {"text": " \n "}),
+            ("/api/corrections", {"text": ["x"]}),
+            ("/api/corrections", {"text": "x" * (real.MAX_CORRECTION + 1)}),
         ]:
             with self.subTest(path=path, body=str(body)[:60]):
-                response = self.client.post(path, json=body)
+                response = self.post(path, body)
                 self.assertEqual(response.status_code, 400)
                 self.assertTrue(response.json()["error"])
-        self.assertEqual((self.memory.questions, self.memory.items), ([], []))
-
-    def test_large_body_is_refused(self):
-        response = self.client.post("/api/ask", json={"question": "x" * 9000})
-        self.assertEqual(response.status_code, 413)
+        self.assertEqual((self.memory.days, self.memory.corrections), ([], []))
+        self.assertEqual(self.post("/api/corrections", {"text": "x" * 9000}).status_code, 413)
 
     def test_other_websites_cannot_use_the_page(self):
         response = self.client.post(
-            "/api/ask", content='{"question":"hi"}', headers={"Content-Type": "text/plain"}
+            "/api/prep", content='{"day":"today"}', headers={"Content-Type": "text/plain"}
         )
         self.assertEqual(response.status_code, 415)
         self.assertEqual(self.client.get("/", headers={"Host": "evil.example"}).status_code, 400)
-        self.assertEqual(self.memory.questions, [])
-
-    def test_new_lines_cannot_split_an_attempt_in_two(self):
-        fake = 'x.\nOn 2020-01-01, Robin tried the problem "Fake" (topic: arrays). Result: got stuck.'
-        self.client.post("/api/attempts", json={**ATTEMPT, "mistake": fake})
-        self.assertEqual(len(self.client.get("/api/memory").json()["attempts"]), 1)
+        self.assertEqual(self.memory.days, [])
 
     def test_html_stays_text_and_only_our_script_may_run(self):
-        bad = "<img src=x onerror=alert(1)>"
-        self.client.post("/api/attempts", json={**ATTEMPT, "problem": bad})
-        response = self.client.get("/api/memory")
+        self.memory.what = bad = "<img src=x onerror=alert(1)>"
+        response = self.post("/api/prep", {"day": "today"})
         self.assertEqual(response.headers["content-type"], "application/json")
-        self.assertEqual(response.json()["attempts"][0]["problem"], bad)
+        self.assertEqual(response.json()["commitments"][1]["what"], bad)
         policy = self.client.get("/").headers["content-security-policy"]
         self.assertIn("script-src 'self';", policy)
         script = self.client.get("/app.js").text
@@ -111,61 +114,54 @@ class PageTest(unittest.TestCase):
             self.assertNotIn(unsafe, script)
 
     def test_errors_hide_details(self):
-        for error in (RuntimeError("key sk-secret"), real.CogneeProblem("path sk-secret")):
-            response = self.ask_with_error(error)
-            self.assertEqual(response.status_code, 500)
+        for error, status in [
+            (RuntimeError("key sk-secret"), 500),
+            (real.CogneeProblem("path sk-secret"), 500),
+            (real.MemoryProblem("Memory is empty."), 503),
+        ]:
+            self.memory.error = error
+            response = self.post("/api/prep", {"day": "today"})
+            self.assertEqual(response.status_code, status)
             self.assertNotIn("sk-secret", response.text)
-        response = self.ask_with_error(real.MemoryProblem("Memory is empty."))
-        self.assertEqual(response.status_code, 503)
         self.assertEqual(response.json(), {"error": "Memory is empty."})
 
     def test_second_request_is_refused_while_one_is_running(self):
         async def check():
             started, finish = asyncio.Event(), asyncio.Event()
 
-            async def slow(question):
+            async def slow(day):
                 started.set()
                 await finish.wait()
-                return real.Answer("ok", [], [])
+                return real.Prep(day, [], [], 0)
 
-            self.memory.ask = slow
+            self.memory.prep = slow
             transport = httpx.ASGITransport(app=create_app(self.memory))
             async with httpx.AsyncClient(transport=transport, base_url=URL) as client:
-                first = asyncio.create_task(client.post("/api/ask", json={"question": "one"}))
+                first = asyncio.create_task(client.post("/api/prep", json={"day": "today"}))
                 await started.wait()
-                second = await client.post("/api/ask", json={"question": "two"})
+                second = await client.post("/api/prep", json={"day": "today"})
                 finish.set()
                 return (await first).status_code, second.status_code
 
         self.assertEqual(asyncio.run(check()), (200, 409))
 
 
-class StoredTextTest(unittest.TestCase):
-    def test_attempt_reads_back_as_written(self):
-        for mistake, help_that_worked in [(None, None), ("a. b", "c. d"), (None, "e")]:
-            attempt = {
-                "date": "2026-12-15",
-                "problem": "Pow(x, n)",
-                "topic": "recursion",
-                "result": "got stuck",
-                "mistake": mistake,
-                "help_that_worked": help_that_worked,
-            }
-            self.assertEqual(real.read_attempt(real.attempt_sentence("Robin", attempt)), attempt)
+class DraftTest(unittest.TestCase):
+    def overlaps(self, start, end, to="Kim"):
+        call = Commitment("Call with Kim", "event", time(15), time(16), "")
+        choir = Commitment("Choir", "event", time(15), None, "")
+        dinner = Commitment("Dinner", "event", time(18), time(19), "")
+        listed = [call, choir, dinner]
+        prep = real.Prep(date.today(), listed, clashes(listed), 0)
+        draft = real.FoundDraft(to=to, message="", new_start=start, new_end=end)
+        return real.suggested_overlaps(draft, prep)
 
-    def test_notes_split_by_topic(self):
-        text = (real.DATA / "topic_notes.md").read_text(encoding="utf-8")
-        passages = real.split_passages("topic_notes.md", "topic_notes", text)
-        self.assertEqual((passages[0].title, len(passages)), ("Arrays", text.count("\n## ")))
-
-    def test_only_mentioned_problems_and_topics_count_as_named(self):
-        def named(kind, title, answer):
-            return real.is_named(real.Passage("x", kind, title, ""), answer)
-
-        self.assertTrue(named("topic_notes", "Recursion", "Go back to recursion."))
-        self.assertTrue(named("attempt_history", "Binary Search", 'You solved "Binary Search".'))
-        self.assertFalse(named("attempt_history", "Binary Search", "You know binary search."))
-        self.assertFalse(named("feedback", "", "Drawing helps you."))
+    def test_suggested_time_is_checked_against_the_rest_of_the_day(self):
+        self.assertEqual(self.overlaps("16:30", "17:30"), [])
+        self.assertEqual(self.overlaps("18:30", "19:30"), ["Dinner"])
+        self.assertEqual(self.overlaps("14:30", "15:30"), ["Choir"])
+        self.assertEqual(self.overlaps("", ""), [])
+        self.assertEqual(self.overlaps("later", ""), [])
 
 
 if __name__ == "__main__":

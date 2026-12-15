@@ -1,0 +1,170 @@
+"""What a day looks like, worked out in ordinary code.
+
+The model reads the recalled memory and lists commitments. Everything that has to be right is
+checked here: that each one is backed by words that are really stored, that its time appears in
+those words, and whether two of them overlap. No model and no Cognee are needed.
+"""
+
+import re
+from dataclasses import dataclass, field
+from datetime import date, time, timedelta
+from itertools import combinations
+
+WEEKDAYS = ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"]
+
+
+class InputProblem(Exception):
+    """Something typed by the user can't be used. The message says what."""
+
+
+@dataclass
+class Passage:
+    """One meeting note, message or correction, as it was saved."""
+
+    source: str
+    side: str  # work, family or correction
+    title: str
+    text: str
+
+
+@dataclass
+class Commitment:
+    what: str
+    kind: str  # event (be there at a time) or task (have it done by a time)
+    start: time | None  # None when no time is stored; for a task, when it is due
+    end: time | None
+    waiting: str  # who is waiting for the user, empty when nobody is
+    passages: list[Passage] = field(default_factory=list)
+    unconfirmed: str = ""  # a time the model gave that its quotes do not contain
+
+
+def tidy(value, name: str, limit: int) -> str:
+    """One line of printable text within its limit."""
+    if not isinstance(value, str):
+        raise InputProblem(f"{name} must be text.")
+    value = "".join(c for c in " ".join(value.split()) if c.isprintable())
+    if not value:
+        raise InputProblem(f"{name} is empty.")
+    if len(value) > limit:
+        raise InputProblem(f"{name} is too long. The limit is {limit} characters.")
+    return value
+
+
+def resolve_day(text: str, today: date) -> date:
+    """The date meant by "today", "tomorrow", a weekday (the next one) or 2026-12-31."""
+    word = text.strip().lower()
+    if word in ("today", "tomorrow"):
+        return today + timedelta(days=word == "tomorrow")
+    if word in WEEKDAYS:
+        return today + timedelta(days=(WEEKDAYS.index(word) - today.weekday()) % 7)
+    try:
+        return date.fromisoformat(word)
+    except ValueError:
+        raise InputProblem(
+            "Choose a day: today, tomorrow, a weekday, or a date like 2026-12-31."
+        ) from None
+
+
+STAMP = re.compile(r"\[[^\]]*\]")
+MESSAGE = re.compile(r"\[(?P<when>[^\]]+)\] (?P<who>[^:]+): (?P<text>.*)")
+
+
+def split_passages(source: str, side: str, text: str) -> list[Passage]:
+    """A stored item as separate meetings or messages, so each can be shown on its own."""
+    if side == "work":
+        sections = [section.partition("\n") for section in text.split("\n## ")[1:]]
+        return [Passage(source, side, title.strip(), body.strip()) for title, _, body in sections]
+    found = [MESSAGE.fullmatch(line.strip()) for line in text.splitlines()]
+    return [Passage(source, side, f"{m['who']}, {m['when']}", m["text"]) for m in found if m]
+
+
+CLOCK = re.compile(
+    r"(?<![\d:-])(?P<hour>\d{1,2})(?::(?P<minute>\d\d))?\s*(?P<half>[ap]\.?m\b)?", re.IGNORECASE
+)
+
+
+def times_in(text: str) -> set[time]:
+    """Every clock time written in a text. "3:00" without am or pm could be either one."""
+    found = {time(12)} if re.search(r"\bnoon\b", text, re.IGNORECASE) else set()
+    for match in CLOCK.finditer(text):
+        hour, minute, half = int(match["hour"]), int(match["minute"] or 0), match["half"]
+        spoken = re.search(r"\b(at|from|to|until|till|by|around)\s+$", text[: match.start()], re.I)
+        if minute > 59 or hour > 23 or not (match["minute"] or half or spoken):
+            continue  # a date or a count, not a time
+        if not half:
+            found.add(time(hour, minute))
+            if 1 <= hour < 12:
+                found.add(time(hour + 12, minute))
+        elif 1 <= hour <= 12:
+            found.add(time(hour % 12 + (12 if half[0] in "pP" else 0), minute))
+    return found
+
+
+def _plain(text: str) -> str:
+    text = text.translate(str.maketrans("‘’“”", "''\"\""))
+    return " ".join(text.split()).casefold().strip(" .!?\"'")
+
+
+def _clock(text: str, allowed: set[time]) -> time | None:
+    """The time the model gave, but only if it is written in the words it quoted."""
+    try:
+        value = time.fromisoformat(text)
+    except ValueError:
+        return None
+    return value if value in allowed else None
+
+
+def check(found: list, day: date, stored: list[Passage]) -> tuple[list[Commitment], int]:
+    """The commitments for this day that stored words back up, and how many had none.
+
+    found holds what the model listed: what, kind, date, start, end, waiting and quotes.
+    """
+    kept, unsupported = [], 0
+    for item in found:
+        if item.date != day.isoformat():
+            continue
+        passages, quoted = [], []
+        for quote in item.quotes:
+            # When a message was sent says nothing about when the commitment is.
+            words = STAMP.sub("", quote)
+            for passage in stored:
+                # With the speaker, because a quote may or may not include who said it.
+                said = f"{passage.title.split(',')[0]}: {passage.text}"
+                if _plain(words) and _plain(words) in _plain(said):
+                    quoted.append(words)
+                    if passage not in passages:
+                        passages.append(passage)
+        if not passages:
+            unsupported += 1
+            continue
+        allowed = times_in("\n".join(quoted))
+        start, end = _clock(item.start, allowed), _clock(item.end, allowed)
+        if start is None or (end and end <= start):
+            end = None
+        unconfirmed = item.start if start is None else ""
+        kept.append(
+            Commitment(
+                item.what, item.kind, start, end, item.waiting.strip(), passages, unconfirmed
+            )
+        )
+    kept.sort(key=lambda c: (c.start is None, c.start or time(0)))
+    return kept, unsupported
+
+
+def overlaps(a: Commitment, b: Commitment) -> bool:
+    """Whether two events need the user at the same moment.
+
+    An event without a known end counts only as its starting moment. We don't guess how long
+    it takes.
+    """
+    if a.start is None or b.start is None:
+        return False
+    if a.start == b.start:
+        return True
+    first, second = sorted((a, b), key=lambda c: c.start)
+    return first.end is not None and second.start < first.end
+
+
+def clashes(commitments: list[Commitment]) -> list[tuple[Commitment, Commitment]]:
+    events = [c for c in commitments if c.kind == "event"]
+    return [pair for pair in combinations(events, 2) if overlaps(*pair)]

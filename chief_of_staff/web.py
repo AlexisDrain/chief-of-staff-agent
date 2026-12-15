@@ -1,0 +1,171 @@
+"""Chief of Staff's page: prep a day, see the clash and the memory behind it, put things right.
+
+The page holds no people, times or advice. Everything it shows comes from memory.py.
+It listens on this computer only, because there is no sign-in and each question costs money.
+"""
+
+import asyncio
+import json
+import logging
+from dataclasses import asdict
+from datetime import date, timedelta
+from pathlib import Path
+
+import uvicorn
+from starlette.applications import Starlette
+from starlette.middleware import Middleware
+from starlette.middleware.trustedhost import TrustedHostMiddleware
+from starlette.requests import Request
+from starlette.responses import FileResponse, JSONResponse
+from starlette.routing import Route
+
+from chief_of_staff.day import Commitment, InputProblem, resolve_day, tidy
+
+HOST = "127.0.0.1"
+PAGE = Path(__file__).resolve().parent / "page"
+MAX_BODY = 8_000  # bytes
+HEADERS = {
+    "Content-Security-Policy": "default-src 'none'; script-src 'self'; style-src 'self'; "
+    "connect-src 'self'; img-src data:; base-uri 'none'; form-action 'none'; "
+    "frame-ancestors 'none'",
+    "X-Content-Type-Options": "nosniff",
+    "Referrer-Policy": "no-referrer",
+    "Cache-Control": "no-store",
+}
+log = logging.getLogger("chief_of_staff.web")
+
+
+class BadRequest(InputProblem):
+    """Something in the request is wrong. The message is shown on the page."""
+
+    def __init__(self, message: str, status: int):
+        super().__init__(message)
+        self.status = status
+
+
+async def read_json(request: Request) -> dict:
+    # Another website can't send this content type here without the browser asking us first,
+    # so it can't spend the user's model credit or write to their memory.
+    if request.headers.get("content-type", "").split(";")[0].strip() != "application/json":
+        raise BadRequest("Send the request as JSON.", 415)
+    body = b""
+    async for part in request.stream():
+        body += part
+        if len(body) > MAX_BODY:
+            raise BadRequest("That is too long.", 413)
+    try:
+        data = json.loads(body)
+    except ValueError:
+        data = None
+    if not isinstance(data, dict):
+        raise BadRequest("The request could not be read.", 400)
+    return data
+
+
+def describe(commitment: Commitment) -> dict:
+    """One commitment as JSON, on the side of life its first note or message came from."""
+    sides = [p.side for p in commitment.passages if p.side != "correction"]
+    return {
+        **asdict(commitment),
+        "start": commitment.start and commitment.start.strftime("%H:%M"),
+        "end": commitment.end and commitment.end.strftime("%H:%M"),
+        "side": sides[0] if sides else "family",
+    }
+
+
+def create_app(memory) -> Starlette:
+    """memory is the memory module, or a stand-in with the same functions in the tests."""
+    busy = asyncio.Lock()
+    latest = None  # the prep a draft is written for, so the page can show the clash first
+
+    async def respond(request: Request, work) -> JSONResponse:
+        """The result of work, or a plain message when it fails."""
+        try:
+            return JSONResponse(await work, headers=HEADERS)
+        except InputProblem as error:
+            message, status = str(error), getattr(error, "status", 400)
+        except Exception as error:
+            # Only the type is logged: the message of a model error can hold settings.
+            log.error("%s failed: %s", request.url.path, type(error).__name__)
+            message, status = "Something went wrong while using memory. Try again.", 500
+            if isinstance(error, memory.MemoryProblem) and not isinstance(
+                error, memory.CogneeProblem
+            ):
+                message, status = str(error), 503
+        return JSONResponse({"error": message}, status, headers=HEADERS)
+
+    async def one_at_a_time(request: Request, work) -> dict:
+        data = await read_json(request)
+        if busy.locked():
+            raise BadRequest("Still working on the last request. Try again in a moment.", 409)
+        async with busy:
+            return await work(data)
+
+    async def prep_day(data: dict) -> dict:
+        nonlocal latest
+        latest = None
+        latest = await memory.prep(resolve_day(tidy(data.get("day"), "The day", 20), date.today()))
+        numbered = {id(c): number for number, c in enumerate(latest.commitments)}
+        return {
+            "commitments": [describe(c) for c in latest.commitments],
+            "clashes": [[numbered[id(a)], numbered[id(b)]] for a, b in latest.clashes],
+            "unsupported": latest.unsupported,
+        }
+
+    async def write_draft(data: dict) -> dict:
+        if latest is None or not latest.clashes or data.get("day") != latest.day.isoformat():
+            raise BadRequest("Prepare the day first. A draft needs a clash.", 409)
+        return asdict(await memory.draft(latest))
+
+    async def save_correction(data: dict) -> dict:
+        nonlocal latest
+        latest = None  # it may no longer be true
+        return {"remembered": await memory.correct(data.get("text"))}
+
+    async def read_start() -> dict:
+        today = date.today()
+        days = [today + timedelta(days=n) for n in range(7)]
+        return {
+            "days": [{"date": d.isoformat(), "name": f"{d:%A}"} for d in days],
+            "corrections": [asdict(p) for p in await memory.stored() if p.side == "correction"],
+            "limit": memory.MAX_CORRECTION,
+        }
+
+    def post(path: str, work) -> Route:
+        async def handle(request: Request) -> JSONResponse:
+            return await respond(request, one_at_a_time(request, work))
+
+        return Route(path, handle, methods=["POST"])
+
+    async def start(request: Request) -> JSONResponse:
+        return await respond(request, read_start())
+
+    def page_file(path: str, name: str) -> Route:
+        async def send(request: Request) -> FileResponse:
+            return FileResponse(PAGE / name, headers=HEADERS)
+
+        return Route(path, send)
+
+    return Starlette(
+        routes=[
+            page_file("/", "index.html"),
+            page_file("/style.css", "style.css"),
+            page_file("/app.js", "app.js"),
+            Route("/api/start", start),
+            post("/api/prep", prep_day),
+            post("/api/draft", write_draft),
+            post("/api/corrections", save_correction),
+        ],
+        # Refuses other host names, so a website can't point its own name at this page.
+        middleware=[Middleware(TrustedHostMiddleware, allowed_hosts=[HOST, "localhost"])],
+    )
+
+
+async def serve(memory, port: int) -> None:
+    print("Opening memory...", flush=True)
+    await memory.warm_up()
+    print(f"Chief of Staff is at http://{HOST}:{port} (Ctrl+C stops it)", flush=True)
+    config = uvicorn.Config(
+        create_app(memory), host=HOST, port=port, log_level="warning", server_header=False
+    )
+    await uvicorn.Server(config).serve()
