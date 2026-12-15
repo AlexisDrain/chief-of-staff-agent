@@ -21,6 +21,7 @@ ATTEMPT = {
 class FakeMemory:
     MemoryProblem, CogneeProblem = real.MemoryProblem, real.CogneeProblem
     read_attempt = staticmethod(real.read_attempt)
+    is_named = staticmethod(real.is_named)
 
     def __init__(self, error=None):
         self.error, self.items, self.questions = error, [], []
@@ -156,6 +157,15 @@ class StoredTextTest(unittest.TestCase):
         text = (real.DATA / "topic_notes.md").read_text(encoding="utf-8")
         passages = real.split_passages("topic_notes.md", "topic_notes", text)
         self.assertEqual((passages[0].title, len(passages)), ("Arrays", text.count("\n## ")))
+
+    def test_only_mentioned_problems_and_topics_count_as_named(self):
+        def named(kind, title, answer):
+            return real.is_named(real.Passage("x", kind, title, ""), answer)
+
+        self.assertTrue(named("topic_notes", "Recursion", "Go back to recursion."))
+        self.assertTrue(named("attempt_history", "Binary Search", 'You solved "Binary Search".'))
+        self.assertFalse(named("attempt_history", "Binary Search", "You know binary search."))
+        self.assertFalse(named("feedback", "", "Drawing helps you."))
 
 
 if __name__ == "__main__":

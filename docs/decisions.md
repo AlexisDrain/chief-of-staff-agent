@@ -30,3 +30,13 @@ What was tried, what was learned and what changed. Checkpoint IDs can be opened 
   data has three.
 - **Changed:** the prompt asks for attempts by name, not totals. The answers checked since then
   gave no totals, but a prompt does not guarantee it. Checkpoint `01M9XMHZ2WEXFP0Q25CCEJPFFE`.
+
+## Show what the answer names, not only what Cognee cites (2026-12-15)
+
+- **Tried:** the page listed only the stored items Cognee gave as evidence for an answer.
+  Checkpoint `01M9XQRC1G7SBZ3R1ZKV4AT7MZ`.
+- **Learned:** Cognee picks at most five items, by the words they share with the answer. With six
+  items stored, an answer used the learner's feedback ("drawings help") and the list left it out.
+  Every recorded attempt is one more item, so more would go missing over time.
+- **Changed:** a stored attempt or topic note is also shown when the answer names its title.
+  Feedback has no title to look for, so it can still be missing from the list.

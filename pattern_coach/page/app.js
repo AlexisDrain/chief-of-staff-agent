@@ -61,12 +61,15 @@ function card(p) {
 }
 
 function ask(question) {
-  return work($('askStatus'), 'Recalling from memory. This can take half a minute.', async () => {
+  return work($('askStatus'), 'Recalling from memory. This can take a minute.', async () => {
     $('answer').hidden = true;
     const {answer, passages} = await call('/api/ask', {question});
-    const named = passages.filter(p => p.named), others = passages.filter(p => !p.named);
+    // Feedback has no title the answer could name, so it is always shown.
+    const first = p => p.named || p.kind === 'feedback';
+    const named = passages.filter(first), others = passages.filter(p => !first(p));
     $('asked').textContent = 'You asked: ' + question;
-    $('reply').textContent = answer;
+    // The model marks important words with **two stars**. Anything else it writes stays plain text.
+    $('reply').replaceChildren(...answer.split('**').map((part, i) => el(i % 2 ? 'b' : 'span', '', part)));
     $('named').replaceChildren(...named.map(card));
     if (!named.length) $('named').append(el('p', 'empty', 'The answer does not name a stored attempt or topic.'));
     $('others').hidden = !others.length;

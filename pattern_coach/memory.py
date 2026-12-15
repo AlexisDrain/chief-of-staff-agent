@@ -63,7 +63,7 @@ class Passage:
 class Answer:
     text: str
     sources: list[str]
-    passages: list[Passage]  # what is stored in those sources
+    passages: list[Passage]  # what those sources hold, and anything else the answer names
 
 
 def check_settings() -> None:
@@ -117,6 +117,14 @@ def split_passages(source: str, kind: str, text: str) -> list[Passage]:
         sections = [section.partition("\n") for section in text.split("\n## ")[1:]]
         return [Passage(source, kind, title.strip(), body.strip()) for title, _, body in sections]
     return [Passage(source, kind, "", text)]
+
+
+def is_named(passage: Passage, answer: str) -> bool:
+    """Whether the answer mentions the problem or topic this passage is about."""
+    if passage.kind == "topic_notes":
+        return passage.title.lower() in answer.lower()
+    # Exact for problems: "Binary Search" is a problem, "binary search" is a topic.
+    return bool(passage.title) and passage.title in answer
 
 
 def learner_name() -> str:
@@ -175,12 +183,16 @@ async def ask(question: str) -> Answer:
         raise CogneeProblem(first.text)
 
     cited = {str(e.get("data_id")) for e in first.metadata.get("evidence", [])}
-    used = [item for item in items if str(item.id) in cited]
-    return Answer(
-        text=first.text.split("\nEvidence:")[0].strip(),
-        sources=sorted({_label(item) for item in used}),
-        passages=await _passages(used),
-    )
+    text = first.text.split("\nEvidence:")[0].strip()
+    sources, passages = set(), []
+    for item in items:
+        found = await _passages([item])
+        if str(item.id) in cited:
+            sources.add(_label(item))
+        else:  # Cognee cites five items at most, so it can leave out one the answer is about
+            found = [passage for passage in found if is_named(passage, text)]
+        passages += found
+    return Answer(text, sorted(sources), passages)
 
 
 async def stored() -> list[Passage]:

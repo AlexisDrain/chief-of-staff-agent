@@ -7,6 +7,7 @@ It listens on this computer only, because there is no sign-in and each question 
 import asyncio
 import json
 import logging
+from dataclasses import asdict
 from pathlib import Path
 
 import uvicorn
@@ -91,23 +92,6 @@ def clean_attempt(data: dict) -> dict:
     return attempt
 
 
-def show(passage, answer: str) -> dict:
-    """A stored passage for the page. named: the answer mentions its problem or topic."""
-    title = passage.title
-    # Problem titles must match exactly: "Binary Search" is a problem, "binary search" a topic.
-    if passage.kind == "topic_notes":
-        named = title.lower() in answer.lower()
-    else:
-        named = title in answer
-    return {
-        "source": passage.source,
-        "kind": passage.kind,
-        "title": title,
-        "text": passage.text,
-        "named": bool(title) and named,
-    }
-
-
 def create_app(memory) -> Starlette:
     """memory is the memory module, or a stand-in with the same functions in the tests."""
     busy = asyncio.Lock()
@@ -139,7 +123,10 @@ def create_app(memory) -> Starlette:
         answer = await memory.ask(clean(data, "question", "Your question"))
         return {
             "answer": answer.text,
-            "passages": [show(passage, answer.text) for passage in answer.passages],
+            "passages": [
+                {**asdict(passage), "named": memory.is_named(passage, answer.text)}
+                for passage in answer.passages
+            ],
         }
 
     async def save_attempt(data: dict) -> dict:
