@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pattern Coach prototype</title>
+<style>
+:root{color-scheme:dark;--bg:#111a20;--panel:#1a262e;--deep:#0a1115;--ink:#e6eef2;--soft:#9fb2bc;--line:#3a4d58;--blue:#2c5fe0;--focus:#8fb0ff;--mark:#ffe45c;--onmark:#14242e;--ok:#6fd3a8;--bad:#ff9a8f}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;background:var(--bg);color:var(--ink);font:15px/1.5 "Segoe UI Variable Text","Segoe UI",system-ui,sans-serif}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer;border:1px solid var(--line);background:var(--panel);border-radius:8px;padding:7px 12px;text-align:left}
+button:hover{border-color:var(--ink)}
+button:disabled{opacity:.5;cursor:default}
+button.main{background:var(--blue);border-color:var(--blue);color:#fff}
+:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+header{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;padding:12px 24px;background:var(--deep)}
+h1{font:600 22px/1.2 Bahnschrift,"Segoe UI",sans-serif;margin:0}
+h2{font:600 19px/1.3 Bahnschrift,"Segoe UI",sans-serif;margin:0 0 8px}
+.session{color:#b9c9d1;margin-right:auto}
+header label{display:flex;gap:8px;align-items:center;cursor:pointer}
+header input{width:18px;height:18px;accent-color:var(--mark)}
+.notice{background:var(--mark);color:var(--onmark);padding:5px 24px;font-size:14px}
+main{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px;padding:16px 24px;max-width:1360px;margin:0 auto;align-items:start}
+.col{display:grid;gap:16px;min-width:0}
+section{background:var(--panel);border-radius:12px;padding:16px 18px;min-width:0}
+.row{display:flex;flex-wrap:wrap;gap:8px}
+#tabs{margin-bottom:12px}
+#tabs button[aria-pressed=true]{background:var(--ink);border-color:var(--ink);color:var(--deep)}
+p{margin:0 0 10px;max-width:65ch}
+pre,textarea{font:14px/1.5 "Cascadia Code",Consolas,monospace}
+pre{margin:0 0 12px;background:var(--bg);padding:8px 12px;border-radius:8px;white-space:pre-wrap}
+textarea{width:100%;height:230px;resize:vertical;background:var(--deep);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:12px 14px;margin-bottom:10px;tab-size:2;white-space:pre;overflow:auto}
+#results{margin-top:10px}
+#results div{padding:3px 0;overflow-wrap:anywhere}
+.ok::before{content:"Pass  ";color:var(--ok);font-weight:600}
+.bad::before{content:"Fail  ";color:var(--bad);font-weight:600}
+#log{height:300px;overflow-y:auto;display:flex;flex-direction:column;gap:10px;margin-bottom:12px}
+.msg{max-width:90%;padding:9px 13px;border-radius:12px;background:var(--bg);align-self:flex-start;white-space:pre-line;overflow-wrap:anywhere}
+.msg.me{align-self:flex-end;background:var(--blue);color:#fff}
+.msg.mem{background:var(--mark);color:var(--onmark)}
+.sys,.empty{color:var(--soft);margin:0}
+svg{width:100%;height:auto;display:block}
+svg rect{fill:var(--bg);stroke:var(--line)}
+svg .slip rect{stroke:var(--bad)} svg .help rect{stroke:var(--ok)} svg .pattern rect{stroke:var(--focus)}
+svg .used rect{fill:var(--mark);stroke-width:2}
+svg line{stroke:var(--soft);stroke-width:1.5} svg line.used{stroke:var(--ink);stroke-width:3}
+svg text{font-size:12px;fill:var(--ink);text-anchor:middle;dominant-baseline:central}
+svg .used text{fill:var(--onmark)}
+@media(max-width:900px){main{grid-template-columns:minmax(0,1fr);padding:12px}header,.notice{padding-left:14px;padding-right:14px}}
+</style>
+</head>
+<body>
+<header>
+  <h1>Pattern Coach</h1><span class="session" id="session"></span>
+  <label><input type="checkbox" id="mem" checked> Memory on</label>
+  <button id="restart">Restart app</button><button id="reset">Reset story</button>
+</header>
+<div class="notice">Prototype: your code really runs and is tested. The coaching is scripted, and memory isn't connected to Cognee yet.</div>
+<main>
+  <div class="col"><section aria-label="Problem">
+    <div class="row" id="tabs"></div>
+    <h2 id="title"></h2><p id="text"></p><pre id="sample"></pre>
+    <textarea id="code" aria-label="Your JavaScript solution" spellcheck="false"></textarea>
+    <div class="row"><button class="main" id="run">Run tests</button><button id="slow">Fill in a slow attempt</button><button id="fast">Fill in a fast attempt</button></div>
+    <div id="results" aria-live="polite"></div>
+  </section></div>
+  <div class="col">
+    <section aria-label="Coach"><h2>Coach</h2><div id="log" aria-live="polite"></div><div class="row" id="asks"></div></section>
+    <section aria-label="Memory"><h2>What I remember about you</h2><div id="graph"></div></section>
+  </div>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+const P = {
+  pair:{ name:'Pair that hits the target', pattern:'lookup', sig:'function solve(nums, target) {\n  \n}',
+    text:'Find two different positions whose numbers add up to the target. Return both positions. Exactly one pair works.',
+    sample:'solve([4, 9, 6], 10)  →  [0, 2]',
+    slow:'function solve(nums, target) {\n  for (let i = 0; i < nums.length; i++) {\n    for (let j = i + 1; j < nums.length; j++) {\n      if (nums[i] + nums[j] === target) return [i, j];\n    }\n  }\n}',
+    fast:'function solve(nums, target) {\n  const seen = new Map();\n  for (let i = 0; i < nums.length; i++) {\n    const need = target - nums[i];\n    if (seen.has(need)) return [seen.get(need), i];\n    seen.set(nums[i], i);\n  }\n}',
+    question:'Stand on one number. What exact number would complete the pair, and where could you look it up?',
+    example:'Numbers 4, 9, 6 with target 10.\nAt 4, I need 6. Not seen yet, so I note 4.\nAt 9, I need 1. Not seen yet, so I note 9.\nAt 6, I need 4. I noted that already. Done in one pass.',
+    outline:'Keep a map of number → position.\nFor each number: if the map has target − number, return both positions.\nOtherwise, add this number to the map.' },
+  stretch:{ name:'Count the stretches', pattern:'lookup', sig:'function solve(nums, k) {\n  \n}',
+    text:'Count how many unbroken stretches of the list add up to exactly k. Numbers can be negative.',
+    sample:'solve([2, 3, 1], 4)  →  1    (the stretch 3, 1)',
+    slow:'function solve(nums, k) {\n  let count = 0;\n  for (let i = 0; i < nums.length; i++) {\n    let sum = 0;\n    for (let j = i; j < nums.length; j++) {\n      sum += nums[j];\n      if (sum === k) count++;\n    }\n  }\n  return count;\n}',
+    fast:'function solve(nums, k) {\n  const totals = new Map([[0, 1]]);\n  let total = 0, count = 0;\n  for (const n of nums) {\n    total += n;\n    count += totals.get(total - k) || 0;\n    totals.set(total, (totals.get(total) || 0) + 1);\n  }\n  return count;\n}',
+    question:'Say the running total is 12 and you want a stretch of 5. Which earlier running total are you hoping to have seen?',
+    example:'Numbers 2, 3, 1 with k = 4.\nRunning totals: 0, 2, 5, 6.\nAt 6, I need an earlier total of 2. Seen once, so that is one stretch: 3, 1.',
+    outline:'Keep a map of running total → times seen, starting with 0 seen once.\nFor each number: add it to the total, then add map[total − k] to the answer.\nThen record this total in the map.' },
+  repeat:{ name:'Longest run without repeats', pattern:'window', sig:'function solve(word) {\n  \n}',
+    text:'Find the length of the longest unbroken run of characters in which nothing repeats.',
+    sample:'solve("abcab")  →  3',
+    slow:'function solve(word) {\n  let best = 0;\n  for (let i = 0; i < word.length; i++) {\n    const seen = new Set();\n    for (let j = i; j < word.length; j++) {\n      if (seen.has(word[j])) break;\n      seen.add(word[j]);\n      best = Math.max(best, seen.size);\n    }\n  }\n  return best;\n}',
+    fast:'function solve(word) {\n  const last = new Map();\n  let start = 0, best = 0;\n  for (let i = 0; i < word.length; i++) {\n    if (last.has(word[i])) start = Math.max(start, last.get(word[i]) + 1);\n    last.set(word[i], i);\n    best = Math.max(best, i - start + 1);\n  }\n  return best;\n}',
+    question:'When a character shows up again, which earlier position tells you where the run can restart?',
+    example:'Word: a b c a\nAt the second a, I last saw a at position 0.\nSo the run restarts at position 1: b c a. Still 3 long, and I never went back.',
+    outline:'Keep a map of character → last position, and a start marker.\nWhen a character repeats inside the run, move start to just after its last position.\nThe run length is i − start + 1.' }
+};
+const HELP = { question:['Ask me a question','a guiding question'], example:['Show a tiny example','a tiny example'], outline:['Show the outline','an outline'] };
+
+// Runs in a separate worker, so slow or endless code can be stopped without freezing the page.
+const WORKER = `onmessage = e => { const {code, id} = e.data, n = 120000, big = {
+  pair: () => [[Array.from({length:n}, (_, i) => i === n-1 ? 1 : i*2), 2*(n-2)+1], [n-2, n-1]],
+  stretch: () => [[Array(n).fill(1), n], 1],
+  repeat: () => [[Array.from({length:60000}, (_, i) => String.fromCharCode(i)).join('')], 60000] };
+  const tests = { pair: [[[[4,9,6],10],[0,2]], [[[3,2,4],6],[1,2]], [[[-3,8,3],0],[0,2]]],
+    stretch: [[[[2,3,1],4],1], [[[1,1,1],2],2], [[[3,-3,3],3],3]],
+    repeat: [[['abcab'],3], [['zzzz'],1], [['abba'],2]] }[id];
+  const norm = v => JSON.stringify(Array.isArray(v) ? [...v].sort((a,b) => a-b) : v);
+  try { const solve = new Function(code + '\\nreturn solve;')();
+    for (const [args, want] of tests) { const label = JSON.stringify(args).slice(1,-1), got = solve(...args); postMessage({label, ok: norm(got) === norm(want), got: JSON.stringify(got), want: JSON.stringify(want), raw: got}); }
+    const [args, want] = big[id](); postMessage({big: true}); const got = solve(...args);
+    postMessage({label: 'Large input', ok: norm(got) === norm(want), got: String(JSON.stringify(got)).slice(0,40), want: JSON.stringify(want)}); postMessage({done: true});
+  } catch (err) { postMessage({error: String(err)}); } }`;
+
+let session, mem, id, facts, hint, used, worker;
+const fresh = () => ({ slow:{}, self:{}, solved:{}, help:null, opened:{} }); // facts survives a restart
+const known = () => mem ? facts : fresh();
+const first = o => Object.keys(o)[0];
+
+function el(tag, cls, text){ const e = document.createElement(tag); if(cls) e.className = cls; if(text) e.textContent = text; return e; }
+function btn(t, fn){ const b = el('button','',t); b.type = 'button'; b.onclick = fn; return b; }
+function say(t, cls){ $('log').append(el('div', 'msg ' + (cls || ''), t)); $('log').scrollTop = 1e6; }
+
+function draw(){
+  const f = known(), box = $('graph');
+  const nodes = [['pair',5,20,'problem','Pair that hits target',f.opened.pair],['stretch',5,105,'problem','Count the stretches',f.opened.stretch],['repeat',5,190,'problem','Longest run, no repeats',f.opened.repeat],
+    ['slow',235,5,'slip','Tries every pair first',first(f.slow)],['self',235,55,'slip','Reuses one position',first(f.self)],['help',235,105,'help','Best help: ' + (f.help ? HELP[f.help.type][1].replace(/^an? /,'') : ''),f.help],
+    ['lookup',235,155,'pattern','Look up what you saw',f.solved.pair || f.solved.stretch],['window',235,205,'pattern','Sliding window',f.solved.repeat]].filter(n => n[5]);
+  if(!nodes.length) return box.replaceChildren(el('p','empty', mem ? 'Nothing yet. Run some code and this will fill in.' : 'Memory is off, so every session starts from zero.'));
+  const at = Object.fromEntries(nodes.map(n => [n[0], n])), edges = [];
+  for(const p in P){ if(f.slow[p]) edges.push([p,'slow']); if(f.self[p]) edges.push([p,'self']); if(f.help && f.help.on === p) edges.push([p,'help']); if(f.solved[p]) edges.push([p,P[p].pattern]); }
+  const NS = 'http://www.w3.org/2000/svg', mk = (t,a,kids=[]) => { const e = document.createElementNS(NS,t); for(const k in a) e.setAttribute(k,a[k]); e.append(...kids); return e; };
+  const svg = mk('svg',{viewBox:'0 0 400 245',role:'img','aria-label':'Memory graph: ' + nodes.map(n => n[4]).join(', ')});
+  edges.forEach(([a,b]) => at[a] && at[b] && svg.append(mk('line',{x1:165,y1:at[a][2]+17,x2:235,y2:at[b][2]+17,class:used.includes(a) && used.includes(b) ? 'used' : ''})));
+  nodes.forEach(([n,x,y,kind,label]) => { const t = mk('text',{x:x+80,y:y+17}); t.textContent = label; svg.append(mk('g',{class:kind + (used.includes(n) ? ' used' : '')},[mk('rect',{x,y,width:160,height:34,rx:7}),t])); });
+  box.replaceChildren(svg, el('p','empty', used.length ? 'Yellow shows what I used for my last message.' : ''));
+}
+
+function open(p){
+  stop(); id = p; hint = null; used = [];
+  const q = P[p], f = known(); f.opened[p] = true;
+  $('title').textContent = q.name; $('text').textContent = q.text; $('sample').textContent = q.sample; $('code').value = q.sig; $('results').replaceChildren();
+  $('tabs').replaceChildren(...Object.keys(P).map(k => { const b = btn(P[k].name + (f.solved[k] ? ' ✓' : ''), () => open(k)); b.setAttribute('aria-pressed', k === p); return b; }));
+  const before = Object.keys(f.slow).find(k => k !== p);
+  if(f.solved[p]) { used = [p, q.pattern]; say('You solved this in session ' + f.solved[p] + '. Try it again without looking back.', 'mem'); }
+  else if(before) {
+    used = [before, 'slow']; let t = '"' + q.name + '" looks new, but watch for an old habit. In "' + P[before].name + '" you tried every pair first, and it was too slow.';
+    if(f.help) { used.push('help', f.help.on); t += '\n\n' + HELP[f.help.type][1].replace(/^a/,'A') + ' got you unstuck then, so here is one before you start:\n\n' + q[f.help.type]; hint = f.help.type; }
+    say(t, 'mem');
+  } else say('New problem: "' + q.name + '". Have a go, then run the tests. Ask if you get stuck.');
+  draw();
+}
+
+function give(type){ say(HELP[type][0], 'me'); hint = type; used = []; say(P[id][type]); draw(); }
+function plan(){
+  say('What should I practice next?', 'me'); const f = known(), left = Object.keys(P).filter(k => !f.solved[k]), done = Object.keys(f.solved);
+  used = []; const s = first(f.slow);
+  if(!done.length && !s) say("I don't know your habits yet, so start with \"" + P.pair.name + '".');
+  else { if(s) used = [s,'slow']; left.sort((a,b) => (P[b].pattern === 'lookup') - (P[a].pattern === 'lookup'));
+    say('Your plan:\n' + [...left.map((k,i) => (i+1) + '. ' + P[k].name + (s ? ': practices replacing a second loop with a lookup' : ': a new pattern for you')), ...done.map(k => '• Review "' + P[k].name + '" in 3 days')].join('\n'), 'mem'); }
+  draw();
+}
+
+function stop(){ if(worker) { clearTimeout(worker.timer); worker.terminate(); worker = null; } $('run').disabled = false; }
+function result(cls, t){ $('results').append(el('div', cls, t)); }
+function run(){
+  stop(); $('results').replaceChildren(); $('run').disabled = true;
+  const url = URL.createObjectURL(new Blob([WORKER], {type:'text/javascript'})), w = worker = new Worker(url), code = $('code').value; URL.revokeObjectURL(url);
+  let failed = null, big = false;
+  const arm = () => { clearTimeout(w.timer); w.timer = setTimeout(() => { stop(); result('bad', big ? 'Large input: stopped after 2 seconds' : 'Stopped after 2 seconds. Is there an endless loop?'); judge(big && !failed ? 'slow' : 'loop'); }, 2000); };
+  w.onerror = e => { e.preventDefault(); stop(); result('bad', e.message || 'The code could not run'); judge('error'); };
+  w.onmessage = ({data:d}) => {
+    arm(); if(d.big) { big = true; return; }
+    if(d.error) { stop(); result('bad', d.error); return judge('error'); }
+    if(d.done) { stop(); return judge(failed || 'pass'); }
+    result(d.ok ? 'ok' : 'bad', d.label + (d.ok ? '' : ': expected ' + d.want + ', got ' + (d.got || 'nothing')));
+    if(!d.ok && !failed) failed = id === 'pair' && Array.isArray(d.raw) && d.raw.length === 2 && d.raw[0] === d.raw[1] ? 'self' : 'wrong';
+  };
+  arm(); w.postMessage({code, id});
+}
+function judge(r){
+  const f = known(); used = [];
+  if(r === 'slow') {
+    const before = Object.keys(f.slow).find(k => k !== id), loops = ($('code').value.match(/\b(for|while)\b/g) || []).length > 1;
+    if(loops) f.slow[id] = session;
+    say('Your answers are right, but it is too slow on a large input.' + (loops ? ' The second loop goes back over numbers you have already seen.' : ''));
+    if(loops && before) { used = [before,'slow',id]; say('This is the same habit as in "' + P[before].name + '". What could you write down on the way, so you never go back?', 'mem'); }
+  } else if(r === 'self') { f.self[id] = session; used = [id,'self']; say('You used the same position twice. Check for a match before you store the current number.'); }
+  else if(r === 'pass') {
+    f.solved[id] = f.solved[id] || session;
+    if(hint) f.help = {type:hint, on:id};
+    used = [id, P[id].pattern]; say('All tests pass, including the large one.' + (hint && mem ? ' ' + HELP[hint][1].replace(/^a/,'A') + " helped here, so I'll start with that next time." : '') + (mem ? '' : " I won't remember this, because memory is off."));
+    [...$('tabs').children].forEach((b,i) => { const k = Object.keys(P)[i]; b.textContent = P[k].name + (f.solved[k] ? ' ✓' : ''); });
+  } else if(r === 'loop') say('Your code never finished. Check that every loop can end.');
+  else if(r === 'error') say('Your code stopped with an error. The message is under the editor.');
+  else say('Some answers are wrong. Work through the first failing test by hand.');
+  draw();
+}
+
+function start(note){ $('session').textContent = 'Session ' + session; $('log').replaceChildren(); if(note) $('log').append(el('div','sys',note)); open(Object.keys(P).find(k => !known().solved[k]) || 'pair'); }
+function reset(){ session = 1; facts = fresh(); mem = $('mem').checked = true; start(); }
+$('asks').append(...Object.keys(HELP).map(k => btn(HELP[k][0], () => give(k))), btn('Plan my practice', plan));
+$('run').onclick = run;
+$('slow').onclick = () => $('code').value = P[id].slow;
+$('fast').onclick = () => $('code').value = P[id].fast;
+$('restart').onclick = () => { session++; start('App restarted. The chat is gone.'); };
+$('reset').onclick = reset;
+$('mem').onchange = () => { mem = $('mem').checked; session++; start(mem ? 'New session with memory on.' : 'New session with memory off.'); };
+reset();
+</script>
+</body>
+</html>
