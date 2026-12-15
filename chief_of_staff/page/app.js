@@ -276,6 +276,7 @@ function show(prep) {
   $('calendar').href = `/calendar.ics?day=${shown.date}`;
   $('legend').replaceChildren(...legend(commitments));
   $('notices').replaceChildren(
+    ...prep.busy.map(({task, event}) => el('li', '', `Heads-up: “${commitments[task].what}” is due at ${clock(commitments[task].start)}, and you'll be at “${commitments[event].what}” then. Do it before.`)),
     ...prep.tight.map(({first, second, minutes}) => el('li', '', `${minutes ? `Only ${minutes} minutes` : 'No time at all'} between “${commitments[first].what}” and “${commitments[second].what}”. I don't know how long the way takes.`)),
     ...unknown.map(c => el('li', '', `I don't know the time of “${c.what}”, so I can't check it for clashes. If you know it, tell me under “Add something”.`)),
     ...commitments.filter(c => c.unconfirmed).map(c => el('li', '', `${c.unconfirmed} for “${c.what}” is not in your stored words, so I left it out.`)),

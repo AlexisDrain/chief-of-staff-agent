@@ -100,7 +100,9 @@ everything, so let your app ask you before it uses that one.
    sentences that show them.
 2. Ordinary code in `chief_of_staff/day.py` checks the list. A commitment without matching stored
    words is left out. A time that is not in those words counts as unknown.
-3. The same code compares the times. The model never decides whether there is a clash.
+3. The same code compares the times. The model never decides whether there is a clash. Only two
+   events can clash. A task due while you are at an event, such as a reply due at 5pm during a 5pm
+   interview, gets a heads-up instead: no red and no draft.
 4. If there is one, a second `recall` writes a message. Code checks the time it suggests against the
    rest of the day.
 

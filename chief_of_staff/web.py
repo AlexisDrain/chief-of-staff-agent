@@ -27,6 +27,7 @@ from chief_of_staff.day import (
     find_day,
     mentions,
     resolve_day,
+    busy_at_deadline,
     tidy,
     tight,
 )
@@ -121,6 +122,10 @@ def create_app(memory) -> Starlette:
             "tight": [
                 {"first": numbered[id(a)], "second": numbered[id(b)], "minutes": minutes}
                 for a, b, minutes in tight(latest.commitments)
+            ],
+            "busy": [
+                {"task": numbered[id(task)], "event": numbered[id(event)]}
+                for task, event in busy_at_deadline(latest.commitments)
             ],
             "unsupported": latest.unsupported,
         }

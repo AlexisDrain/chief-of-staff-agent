@@ -138,3 +138,14 @@ The entries below are from the coding coach. The first two still apply to this a
   backed only by added notes; a source file's part of life still wins. The page and the MCP tool say
   "saved as family". Notes from other apps still fall back to the model's choice at prep.
   Checkpoint `01M9XYBCQW0FW0AWAXKZF0HS6W`.
+
+## Warn when a deadline falls during an event (2026-12-15)
+
+- **Tried:** only two events could clash. A task "by 5pm" needs the user before 5pm, so it was left
+  out of the comparison.
+- **Learned:** on Wednesday a reply was due at 5pm and an interview started at 5pm, and the page said
+  "No clash". That is right, but the user expected a warning: they can't send the reply from the
+  interview.
+- **Changed:** code finds each task due at an event's start, or inside an event with a known end,
+  and the page, the MCP tool and the calendar file give a heads-up. It is not a clash: no red, no
+  draft, and the graph is unchanged.

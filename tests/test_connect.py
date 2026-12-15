@@ -32,6 +32,8 @@ class CalendarTest(unittest.TestCase):
         self.assertIn("DTSTART:20261217T150000\r\nDTEND:20261217T154500\r\nSUMMARY:Call\r\n", text)
         self.assertIn("Clashes with: Choir", text)
         self.assertEqual(text.count("DTEND"), 1)  # no end is made up for the other one
+        deck = commitment("Send deck", end=None, kind="task")
+        self.assertIn("Due while you are at: Call", calendar(prepared(call, deck)))
         self.assertTrue(text.endswith("END:VCALENDAR\r\n"))
 
     def test_unknown_time_is_an_all_day_entry(self):
@@ -67,11 +69,14 @@ class McpTest(unittest.TestCase):
         item |= {"waiting": "Kim", "domain": "work", "passages": [passage]}
         prep = {"commitments": [item, {**item, "what": "Choir"}], "clashes": [[0, 1]]}
         prep["tight"] = [{"first": 0, "second": 1, "minutes": 10}]
+        prep["commitments"].append({**item, "what": "Send deck", "kind": "task"})
+        prep["busy"] = [{"task": 2, "event": 0}]
         result = self.call("prep_day", {"day": "2026-12-17"}, {**prep, "unsupported": 0})["result"]
         text = result["content"][0]["text"]
         self.assertIn("- 15:00: Call (work, Kim is waiting)", text)
         self.assertIn("CLASH: Call overlaps Choir", text)
         self.assertIn("Only 10 minutes between Call and Choir.", text)
+        self.assertIn("Heads-up: Send deck is due at 15:00, during Call.", text)
         self.assertIn("notes.md", text)
         self.assertEqual(self.asked, [("/api/prep", {"day": "2026-12-17"})])
 

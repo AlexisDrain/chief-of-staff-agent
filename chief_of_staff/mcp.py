@@ -91,6 +91,9 @@ def describe(day: date, prep: dict) -> str:
     for gap in prep["tight"]:
         first, second = (prep["commitments"][gap[key]]["what"] for key in ("first", "second"))
         lines.append(f"Only {gap['minutes']} minutes between {first} and {second}.")
+    for due in prep.get("busy", []):
+        task, event = (commitments[due[key]] for key in ("task", "event"))
+        lines.append(f"Heads-up: {task['what']} is due at {task['start']}, during {event['what']}.")
     if prep["unsupported"]:
         lines.append(f"Left out {prep['unsupported']} item(s) that no stored words back up.")
     return "\n".join(lines)

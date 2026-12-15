@@ -79,6 +79,7 @@ class PageTest(unittest.TestCase):
 
         after = self.post("/api/prep", {"day": TODAY}).json()
         self.assertEqual(after["clashes"], [[0, 1]])
+        self.assertEqual(after["busy"], [])  # two events clash; a heads-up is only for a deadline
         self.assertEqual([c["domain"] for c in after["commitments"]], ["work", "family"])
         self.assertEqual(after["commitments"][0]["passages"][0]["source"], "notes.md")
         self.assertEqual(self.post("/api/draft", {"day": TODAY}).json()["to"], "Kim")
