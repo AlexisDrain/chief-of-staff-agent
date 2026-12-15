@@ -1,0 +1,19 @@
+<cross-session-message from="local_0f0004b7-1579-47cd-a609-d527d32f9a31" from-name="Hackathon brainstorm: agent memory">
+New task: when a deadline falls at or inside an event on the same day, show a heads-up on the prep page (not a clash).
+
+## Why
+On Wed 2026-12-16 the agenda has "Yes or no on backend offer to Priya" (kind task, Due 5:00 PM) and "Meet/interview dog walker Alice near Esprit Park" (kind event, 5:00 PM). The page says "No clash between the times I know." That's correct by design: `clashes()` in `chief_of_staff/day.py` only compares `kind == "event"` pairs, because a deadline "by 5pm" needs you before 5pm, not at it. But the user expected a warning: you're in the interview right when Priya's answer is due.
+
+## What to change
+1. **Pull first:** `main` moved on (PR #10, graph view, merged; HEAD `211ff60`). Branch off the latest `origin/main`, e.g. `feat/deadline-heads-up`.
+2. **Plain code in `day.py`, no model:** a function (e.g. `deadline_warnings`) that finds each task with a known time `t` and each event where `event.start <= t` and (`t < event.end`, or `t == event.start` when the end is unknown). Reuse the same "no guessing durations" rule as `overlaps`.
+3. **Keep it separate from clashes:** no red, no reschedule draft, and the graph's clash links unchanged. The Thursday school-pickup vs investor-call clash demo must behave exactly as now.
+4. **Show it** on the prep page, near the existing "No clash…" / clash message and where the newer short-gap warnings appear (#10 added "warn about short gaps", so follow that pattern if it fits), e.g.: "Heads-up: reply to Priya before 5:00 PM. You'll be at Meet/interview dog walker Alice then." Include it in the API response, in the MCP prep tool's output, and in the `.ics` notes if that's a one-liner.
+
+## Done means
+- Unit tests in `tests/test_day.py` (and `test_web.py` if the API changes): deadline at an event's start gives a warning; deadline inside an event with an end gives a warning; deadline after the event ends gives none; deadline with no time gives none; two events still clash as before; a deadline never appears in `clashes()`.
+- README "How it works" mentions it; a short `docs/decisions.md` entry (Tried / Learned / Changed) citing this change's checkpoint ID after committing.
+- Commit, push, and open a PR to `main` with `gh pr create`. Don't merge.
+
+Same constraints as before: check `entire status` before committing; public repo, so fictional data only; the page is running from this folder on port 8000 and holds the memory, so don't run load/forget/prep against real memory; don't touch `.env`. Keep it small: submissions are due 4:30 PM PST.
+</cross-session-message>
