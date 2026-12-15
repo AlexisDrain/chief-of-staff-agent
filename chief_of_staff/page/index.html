@@ -25,21 +25,9 @@
 
   <div id="result" hidden>
     <section id="clash" aria-labelledby="clashTitle">
-      <div>
       <h2 id="clashTitle">You can't be in both places</h2>
       <div id="clashes"></div>
-      </div>
-      <div>
-      <h3>Suggested message</h3>
-      <p class="status" id="draftStatus" role="status"></p>
-      <div id="draft" hidden>
-        <p id="to"></p>
-        <blockquote id="message"></blockquote>
-        <p class="warn" id="draftWarning" hidden></p>
-        <button type="button" id="copy">Copy message</button>
-        <span class="note">Nothing is sent from here.</span>
-      </div>
-      </div>
+      <button type="button" id="goToClash">Show the sources and a message</button>
     </section>
 
     <section aria-labelledby="dayTitle">
@@ -50,10 +38,18 @@
       <ul id="notices"></ul>
     </section>
 
-    <section aria-labelledby="memoryTitle">
-      <h2 id="memoryTitle">The memory behind it</h2>
-      <div id="memory"></div>
-    </section>
+    <!-- Moves into the clash it is about, see show() in app.js. -->
+    <div id="draftBox" hidden>
+      <h3>Suggested message</h3>
+      <p class="status" id="draftStatus" role="status"></p>
+      <div id="draft" hidden>
+        <p id="to"></p>
+        <blockquote id="message"></blockquote>
+        <p class="warn" id="draftWarning" hidden></p>
+        <button type="button" id="copy">Copy message</button>
+        <span class="note">Nothing is sent from here.</span>
+      </div>
+    </div>
   </div>
 
   <section id="correct" aria-labelledby="correctTitle">

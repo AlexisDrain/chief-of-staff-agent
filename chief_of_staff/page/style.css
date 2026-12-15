@@ -32,9 +32,10 @@ legend{padding:14px 0 6px;color:var(--soft)}
 @keyframes spin{to{transform:rotate(1turn)}}
 @media(prefers-reduced-motion:reduce){.status.busy::before{animation:none}}
 
-#clash{margin:20px -16px 0;padding:18px 16px 20px;background:var(--clashbg);border-block:2px solid var(--clash)}
+#clash{margin:20px -16px 0;padding:16px;background:var(--clashbg);border-block:2px solid var(--clash)}
 #clash h2{color:var(--clash);margin-bottom:8px}
 #clashes p+p{margin-top:8px}
+#goToClash{margin-top:12px}
 #to{color:var(--soft);margin:4px 0 6px}
 blockquote{background:var(--card);border-radius:14px 14px 14px 3px;padding:12px 14px;margin-bottom:12px;white-space:pre-line;overflow-wrap:anywhere}
 .note{margin-left:10px;font-size:14px;color:var(--soft)}
@@ -46,22 +47,27 @@ blockquote{background:var(--card);border-radius:14px 14px 14px 3px;padding:12px 
 #legend{display:flex;flex-wrap:wrap;gap:4px 18px;margin:10px 0 6px}
 #legend li{display:flex;align-items:center;gap:7px;font-size:15px}
 #legend li::before{content:"";width:13px;height:13px;border-radius:4px;background:var(--c)}
-#timeline li{display:grid;grid-template-columns:78px minmax(0,1fr);padding:5px 0}
-#timeline li.clashing{margin:6px -16px;padding:12px 16px;background:var(--clashbg)}
+#timeline li{padding:5px 0}
+#timeline li.open{margin:6px -16px;padding:12px 16px 16px;background:var(--tint)}
+#timeline li{--tint:#e4e9ee}
+#timeline li.clashing{--tint:var(--clashbg);margin:6px -16px;padding:12px 16px;background:var(--tint);scroll-margin-top:12px}
+.slot{display:grid;grid-template-columns:78px minmax(0,1fr)}
 .time{justify-self:start;align-self:start;margin-top:8px;font-size:14px;font-weight:650;white-space:nowrap;font-variant-numeric:tabular-nums}
 li.clashing .time{color:var(--clash)}
 .cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px}
-.card{border-radius:10px;padding:8px 11px;font-size:15px;line-height:1.3;overflow-wrap:anywhere;border:2px solid var(--c);background:var(--c);color:#fff}
+button.card{display:block;width:100%;height:100%;text-align:left;font-weight:400;border-radius:10px;padding:8px 11px;font-size:15px;line-height:1.3;overflow-wrap:anywhere;border:2px solid var(--c);background:var(--c);color:#fff}
+/* A task is outlined: something to finish, not a place to be. */
+button.card.task,button.card.unknown{background:var(--card);color:var(--c)}
+button.card.unknown{border-style:dashed}
 .card b{font-weight:650}
 .card small{margin-top:2px;color:inherit}
-/* A task is outlined: something to finish, not a place to be. */
-.card.task,.card.unknown{background:var(--card);color:var(--c)}
-.card.unknown{border-style:dashed}
+.card .toggle{margin-top:6px;text-decoration:underline;text-underline-offset:3px}
+button.card:hover .toggle{text-decoration-thickness:2px}
+.panel{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:16px 28px;padding-top:14px}
+.panel h3{margin:0;color:var(--c)}
+.panel .note{margin:0 0 8px}
 #notices li{margin-top:10px;padding:10px 12px;background:var(--card);border:1px solid var(--line);border-radius:10px;font-size:15px}
 
-details{border-top:1px solid var(--line)}
-#memory{margin-top:8px}
-summary{padding:11px 0;cursor:pointer;font-weight:600}
 .passage{margin:0 0 10px;padding:8px 12px;border-radius:10px;font-size:15px;overflow-wrap:anywhere}
 .passage p{white-space:pre-line}
 .passage small{margin-top:3px}
@@ -74,7 +80,7 @@ textarea{display:block;width:100%;margin-bottom:10px;padding:10px 12px;backgroun
 #corrections li:first-child{border-top:0}
 
 /* Between phone and desktop: the phone layout as a sheet with a little more room. */
-@media(min-width:600px){body{padding:24px}main{max-width:560px;min-height:0;padding:24px 28px 36px;border-radius:24px;box-shadow:0 12px 40px #16202b2e}#clash{margin-inline:-28px;padding-inline:28px}}
+@media(min-width:600px){body{padding:24px}main{max-width:560px;min-height:0;padding:24px 28px 36px;border-radius:24px;box-shadow:0 12px 40px #16202b2e}#clash,#timeline li.open,#timeline li.clashing{margin-inline:-28px;padding-inline:28px}}
 
 /* Desktop: the same page with time running left to right. */
 @media(min-width:960px){
@@ -82,17 +88,21 @@ main{max-width:1240px;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,
 header,#result{grid-column:1/-1}
 #ask,#correct{grid-row:2;margin-top:0}
 #correct{padding-top:14px}
-#clash{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);column-gap:56px;margin-inline:-40px;padding-inline:40px}
-#clash h3{margin-top:0}
-#timeline{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(136px,1fr);margin-top:14px;overflow-x:auto}
-#timeline li,#timeline li.clashing{display:block;margin:0;padding:10px 6px 12px}
+#clash{margin-inline:-40px;padding-inline:40px}
+#goToClash{display:none}
+/* Row one holds the times and cards. The open one runs down into its sources in row two. */
+#timeline{display:grid;grid-template-columns:repeat(var(--rows),minmax(136px,1fr));margin-top:14px;overflow-x:auto}
+#timeline li{display:contents}
+.slot{display:block;grid-row:1;padding:10px 6px 14px}
+li.clashing .slot,li.open .slot{background:var(--tint)}
+.panel{grid-row:2;grid-column:1/-1;padding:16px 20px 20px;background:var(--tint)}
 .time{position:relative;display:block;justify-self:stretch;margin:0 0 12px;padding-bottom:14px}
 /* The line of time, with a mark where each row starts. */
 .time::before{content:"";position:absolute;inset:auto -6px 0;height:2px;background:var(--line)}
 .time::after{content:"";position:absolute;left:0;bottom:-4px;width:10px;height:10px;border-radius:50%;background:var(--ink)}
 li.clashing .time::after{background:var(--clash)}
 .cards{grid-template-columns:minmax(0,1fr)}
-#memory{columns:2;column-gap:56px}
-details{break-inside:avoid}
+button.card{height:auto}
+.cards{align-items:start}
 }
 [hidden]{display:none!important}

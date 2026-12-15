@@ -1,5 +1,6 @@
 // Shows what the server recalled. All text is added with textContent, so it can't run as HTML.
 const $ = id => document.getElementById(id);
+const draftBox = $('draftBox');
 let working = false, domains = [], shown = null;  // shown: the day on the page, {date, name}
 
 function el(tag, cls, text) {
@@ -32,7 +33,7 @@ async function call(path, body) {
 async function work(box, text, task) {
   if (working) return false;
   working = true;
-  const buttons = document.querySelectorAll('button, #days input'), start = Date.now();
+  const buttons = document.querySelectorAll('button:not(.card), #days input'), start = Date.now();
   const seconds = () => `${Math.round((Date.now() - start) / 1000)} s`;
   buttons.forEach(b => b.disabled = true);
   // Screen readers skip the clock, or they would read every second aloud.
@@ -75,14 +76,41 @@ function title(domain) {
 }
 
 function card(c, clashing) {
-  const box = el('div', `card ${color(c.domain)} ${c.kind}${c.start ? '' : ' unknown'}`);
+  const box = el('button', `card ${color(c.domain)} ${c.kind}${c.start ? '' : ' unknown'}`);
+  box.type = 'button';
   box.append(el('b', '', c.what));
   // The start is on the line of time. Cards that share a row can start at different times.
   const rest = clashing || !c.start ? when(c) : c.kind === 'task' ? 'Due' : c.end && `Until ${clock(c.end)}`;
   if (rest) box.append(el('small', '', rest));
   if (c.waiting) box.append(el('small', '', `${c.waiting} is waiting`));
-  box.append(el('small', 'domain', title(c.domain)));
+  box.append(el('small', '', title(c.domain)), el('small', 'toggle'));
   return box;
+}
+
+// What is stored about one commitment, shown with the card it belongs to.
+function source(c) {
+  const box = el('div', color(c.domain));
+  box.append(el('h3', '', c.what), el('p', 'note', 'From your memory'), ...c.passages.map(p => {
+    const item = el('div', p.domain === 'correction' ? 'passage correction' : 'passage ' + color(p.domain));
+    item.append(el('p', '', p.text), el('small', '', `${p.title} (${p.source})`));
+    return item;
+  }));
+  return box;
+}
+
+// Opens one row and closes the others. The card that was clicked stays where it is on screen.
+function open(row, clicked) {
+  const before = clicked && clicked.getBoundingClientRect().top;
+  for (const line of $('timeline').children) {
+    const on = line === row;
+    line.classList.toggle('open', on);
+    line.lastElementChild.hidden = !on;
+    for (const box of line.querySelectorAll('.card')) {
+      box.setAttribute('aria-expanded', on);
+      box.lastElementChild.textContent = on ? 'Hide source' : 'Show source';
+    }
+  }
+  if (clicked) scrollBy(0, clicked.getBoundingClientRect().top - before);
 }
 
 // One line of time for the whole day. Commitments that clash, directly or through another, share a row.
@@ -95,10 +123,16 @@ function timeline(commitments, clashes) {
       row.push(...pair.filter(other => !row.includes(other)));
     row.forEach(n => done.add(n));
     const line = el('li', row.length > 1 ? 'clashing' : '');
-    const time = el('span', 'time', c.start ? clock(c.start) : '?'), cards = el('div', 'cards');
+    const slot = el('div', 'slot'), cards = el('div', 'cards'), panel = el('div', 'panel');
+    const time = el('span', 'time', c.start ? clock(c.start) : '?');
     if (!c.start) time.setAttribute('aria-hidden', 'true');
     cards.append(...row.map(n => card(commitments[n], row.length > 1)));
-    line.append(time, cards);
+    for (const box of cards.children) box.onclick = () => open(line.classList.contains('open') ? null : line, box);
+    slot.append(time, cards);
+    panel.append(...row.map(n => source(commitments[n])));
+    // The message is about the first clash, so it belongs to that row.
+    if (clashes.length && row.includes(clashes[0][0])) panel.append(draftBox);
+    line.append(slot, panel);
     return line;
   }).filter(Boolean);
 }
@@ -108,26 +142,20 @@ function legend(commitments) {
   return [...domains, 'other'].filter(d => used.has(d)).map(d => el('li', color(d), title(d)));
 }
 
-function memory(c, open) {
-  const box = el('details');
-  box.open = open;
-  box.append(el('summary', '', c.what), ...c.passages.map(p => {
-    const item = el('div', 'passage ' + (p.domain === 'correction' ? 'correction' : color(p.domain)));
-    item.append(el('p', '', p.text), el('small', '', `${p.title} (${p.source})`));
-    return item;
-  }));
-  return box;
-}
-
 function show(prep) {
-  const {commitments, clashes} = prep, clashing = new Set(clashes.flat());
+  const {commitments, clashes} = prep;
   const unknown = commitments.filter(c => !c.start && c.kind === 'event');
   $('dayTitle').textContent = `${shown.name}, ${shown.date}`;
   $('verdict').textContent = !commitments.length ? 'Nothing in memory for this day.'
     : clashes.length ? ''
     : 'No clash between the times I know' + (unknown.length ? `, but ${unknown.length} time${unknown.length > 1 ? 's are' : ' is'} missing.` : '.');
   $('verdict').hidden = !$('verdict').textContent;
-  $('timeline').replaceChildren(...timeline(commitments, clashes));
+  $('result').append(draftBox);  // out of the old timeline before that is replaced
+  draftBox.hidden = !clashes.length;
+  const rows = timeline(commitments, clashes);
+  $('timeline').replaceChildren(...rows);
+  $('timeline').style.setProperty('--rows', rows.length);
+  open(rows.find(row => row.contains(draftBox)));
   $('legend').replaceChildren(...legend(commitments));
   $('notices').replaceChildren(
     ...unknown.map(c => el('li', '', `I don't know the time of “${c.what}”, so I can't check it for clashes. If you know it, tell me under “Put something right”.`)),
@@ -140,9 +168,6 @@ function show(prep) {
       el('b', '', commitments[b].what), ` (${when(commitments[b])}).`);
     return line;
   }));
-  const order = commitments.map((c, i) => i).sort((a, b) => clashing.has(b) - clashing.has(a));
-  $('memory').replaceChildren(...order.map(i => memory(commitments[i], clashing.has(i))));
-  $('memory').parentElement.hidden = !commitments.length;
   $('result').hidden = false;
 }
 
@@ -194,6 +219,12 @@ function label() {
   $('prep').textContent = `Prep me for ${document.querySelector('#days input:checked').day.name}`;
 }
 
+$('goToClash').onclick = () => {
+  const row = draftBox.closest('li');
+  open(row);
+  row.scrollIntoView();
+  row.querySelector('.card').focus({preventScroll: true});
+};
 $('days').onchange = label;
 $('prepForm').onsubmit = event => {
   event.preventDefault();

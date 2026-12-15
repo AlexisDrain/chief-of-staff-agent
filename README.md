@@ -31,6 +31,7 @@ The sample data is set in the week of Tuesday 2026-12-15.
 4. Stop the page with Ctrl+C and start it again. Only the stored memory is left.
 5. Prep Thursday again. Now the pickup clashes with the 3pm investor call. The page shows both
    sources, your correction and a message to copy. Nothing is ever sent.
+   Choose **Show source** on any other card to see the stored words behind it.
 
 To rehearse again, stop the page and run `uv run python -m chief_of_staff forget`. It removes the
 corrections and keeps the two sources.
@@ -52,6 +53,9 @@ uv run python -m chief_of_staff prep thursday
 3. The same code compares the times. The model never decides whether there is a clash.
 4. If there is one, a second `recall` writes a message. Code checks the time it suggests against the
    rest of the day.
+
+To add another part of life, put its file in `data/` and add one line to `SOURCES` in
+`chief_of_staff/memory.py`. Files use the same layout as the two sample sources.
 
 The tests need no key or network: `uv run python -m unittest discover -s tests`
 

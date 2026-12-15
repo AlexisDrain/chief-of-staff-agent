@@ -39,6 +39,15 @@ Pattern Coach session that was open at the same time. The session that made them
 - **Changed:** the page opens the memory before it starts, recall uses low effort, and the clash is
   shown before the draft is written. Checkpoint `01M9XRYEWBWJYKWBYZ6MGX2W3Y`.
 
+## Put sources and the message on the agenda itself (2026-12-15)
+
+- **Tried:** work and family in two lanes beside one line of time, with the stored words in a
+  separate list further down.
+- **Learned:** two lanes leave no place for a third part of life. Our teammate could not see which
+  agenda item the stored words and the message belonged to.
+- **Changed:** there is one line of time, and each source's part of life has its own color. A card
+  opens its own stored words. A clash is open from the start, with both sources and the message.
+
 The entries below are from the coding coach. The first two still apply to this app.
 
 ## Give each question its own session (2026-12-15)
