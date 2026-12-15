@@ -103,6 +103,11 @@ everything, so let your app ask you before it uses that one.
 4. If there is one, a second `recall` writes a message. Code checks the time it suggests against the
    rest of the day.
 
+Something you add gets its part of life (work, family or other) once, when it is saved: one short
+model call chooses it, and it is stored with the note. A commitment from a source file takes that
+file's part of life; one backed only by added notes takes the stored one, so its color stays the same
+on every prep. Notes saved by another app have none, and the model's choice is used for them.
+
 To add another part of life, put its file in `data/` and add one line to `SOURCES` in
 `chief_of_staff/memory.py`. Files use the same layout as the two sample sources.
 
@@ -115,6 +120,8 @@ The tests need no key or network: `uv run python -m unittest discover -s tests`
 - The model still decides what counts as a commitment and on which day it falls. Code checks the
   words and the times, but it can't notice a commitment that the model missed.
 - Times written as words, such as "half past three", can't be confirmed and count as unknown.
+- An added note's part of life is a model's choice and can't be changed on the page. When unsure, or
+  when the model can't be reached, it is saved as other.
 - Only plain day words are understood: today, tomorrow, a weekday, "next" with a weekday, or a date
   like 2026-12-31. "Last Friday", "in two weeks" or "the 18th" are saved without a day.
 - Only the first clash of a day gets a draft.

@@ -43,7 +43,7 @@ class FakeMemory:
 
     async def correct(self, text):
         self.corrections.append(tidy(text, "Your correction", self.MAX_CORRECTION))
-        return self.corrections[-1]
+        return self.corrections[-1], "health"
 
 
 class PageTest(unittest.TestCase):
@@ -75,6 +75,7 @@ class PageTest(unittest.TestCase):
         tomorrow = date.today() + timedelta(days=1)
         added = self.post("/api/corrections", {"text": "Pick up my child at 10 pm tomorrow"}).json()
         self.assertEqual(added["day"], {"date": tomorrow.isoformat(), "name": f"{tomorrow:%A}"})
+        self.assertEqual(added["domain"], "health")
         self.assertIsNone(self.post("/api/corrections", {"text": "Buy milk"}).json()["day"])
 
     def test_next_weekday_with_two_meanings_is_asked_not_saved(self):

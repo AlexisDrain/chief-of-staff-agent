@@ -25,6 +25,7 @@ class Passage:
     domain: str  # the part of life it belongs to, such as work, or "correction"
     title: str
     text: str
+    about: str = ""  # for something told directly, the part of life chosen when it was added
 
 
 @dataclass
@@ -223,8 +224,11 @@ def check(
         if start is None or (end and end <= start):
             end = None
         unconfirmed = item.start if start is None else ""
+        # A source's domain wins, then the one stored with a note when it was added. The model's
+        # choice is used only for notes saved without one, for example by another app.
         chosen = item.domain if item.domain in known else "other"
-        domain = next((p.domain for p in passages if p.domain != "correction"), chosen)
+        told = next((p.about for p in passages if p.about), chosen)
+        domain = next((p.domain for p in passages if p.domain != "correction"), told)
         kept.append(
             Commitment(
                 item.what,

@@ -73,6 +73,11 @@ class McpTest(unittest.TestCase):
         self.assertIn("notes.md", text)
         self.assertEqual(self.asked, [("/api/prep", {"day": "2026-12-17"})])
 
+    def test_adding_says_which_part_of_life_it_was_saved_under(self):
+        answer = {"remembered": "Gym at 6pm tomorrow", "domain": "family", "day": None, "choices": []}
+        text = self.call("add_to_memory", {"text": "Gym"}, answer)["result"]["content"][0]["text"]
+        self.assertIn("Saved as family.", text)
+
     def test_adding_next_friday_names_both_days(self):
         choices = [{"date": "2026-12-18", "name": "Friday"}, {"date": "2026-12-25", "name": "Friday"}]
         answer = {"remembered": None, "day": None, "choices": choices}
