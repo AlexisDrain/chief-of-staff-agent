@@ -47,6 +47,8 @@ Pattern Coach session that was open at the same time. The session that made them
   agenda item the stored words and the message belonged to.
 - **Changed:** there is one line of time, and each source's part of life has its own color. A card
   opens its own stored words. A clash is open from the start, with both sources and the message.
+- **Also tried:** time running left to right on desktop. Cards of different heights looked uneven, so
+  the day runs top to bottom on every screen.
 
 ## Open the same memory to Cognee's MCP server (2026-12-15)
 

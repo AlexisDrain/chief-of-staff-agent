@@ -73,6 +73,7 @@ button.card.unknown{border-style:dashed}
 .card .toggle{margin-top:6px;text-decoration:underline;text-underline-offset:3px}
 button.card:hover .toggle{text-decoration-thickness:2px}
 .panel{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:16px 28px;padding-top:14px}
+#draftBox{grid-column:1/-1}
 .panel h3{margin:0;color:var(--t,inherit)}
 .panel .note{margin:0 0 8px}
 #notices li{margin-top:10px;padding:10px 12px;background:var(--ground);border:1px solid var(--line);border-radius:10px;font-size:15px}
@@ -90,28 +91,14 @@ textarea{display:block;width:100%;margin-bottom:10px;padding:10px 12px;backgroun
 
 @media(min-width:600px){:root{--pad:22px}main{padding:22px 24px 44px}}
 
-/* Desktop: the same page with time running left to right. */
-@media(min-width:960px){
-main{max-width:1240px}
+/* Desktop: the same page, wider, with what you can add beside what you added before. */
+@media(min-width:900px){
+main{max-width:880px}
 #prep{width:auto;min-width:300px}
-/* What you can add, beside what you added before. */
-.halves{display:grid;grid-template-columns:repeat(auto-fit,minmax(380px,1fr));gap:0 44px}
+.slot{grid-template-columns:96px minmax(0,1fr)}
+.panel{padding-left:96px}
+.halves{display:grid;grid-template-columns:repeat(auto-fit,minmax(340px,1fr));gap:0 44px}
 #told h3{margin-top:4px}
 #correctForm button.main{width:auto;min-height:44px;font-size:16px}
-#goToClash{display:none}
-/* Row one holds the times and cards. The open one runs down into its sources in row two. */
-#timeline{display:grid;grid-template-columns:repeat(var(--rows),minmax(136px,1fr));margin-top:14px;overflow-x:auto}
-#timeline li{display:contents}
-.slot{display:block;grid-row:1;padding:10px 6px 14px}
-li.clashing .slot,li.open .slot{background:var(--tint)}
-.panel{grid-row:2;grid-column:1/-1;padding:16px 20px 20px;background:var(--tint)}
-.time{position:relative;display:block;justify-self:stretch;margin:0 0 12px;padding-bottom:14px}
-/* The line of time, with a mark where each row starts. */
-.time::before{content:"";position:absolute;inset:auto -6px 0;height:2px;background:var(--line)}
-.time::after{content:"";position:absolute;left:0;bottom:-4px;width:10px;height:10px;border-radius:50%;background:var(--ink)}
-li.clashing .time::after{background:var(--clash)}
-.cards{grid-template-columns:minmax(0,1fr)}
-button.card{height:auto}
-.cards{align-items:start}
 }
 [hidden]{display:none!important}

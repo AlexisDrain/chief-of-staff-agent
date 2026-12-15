@@ -153,7 +153,6 @@ function show(prep) {
   draftBox.hidden = !clashes.length;
   const rows = timeline(commitments, clashes);
   $('timeline').replaceChildren(...rows);
-  $('timeline').style.setProperty('--rows', rows.length);
   open(rows.find(row => row.contains(draftBox)));
   $('calendar').hidden = !commitments.length;
   $('calendar').href = `/calendar.ics?day=${shown.date}`;
