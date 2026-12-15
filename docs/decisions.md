@@ -3,6 +3,10 @@
 What was tried, what was learned and what changed. Checkpoint IDs can be opened with
 `entire checkpoint explain <id>`.
 
+Entire linked the first three Chief of Staff commits (`982375c`, `5f4d3c3`, `4406d9d`) to a
+Pattern Coach session that was open at the same time. The session that made them is in checkpoint
+`01M9XRYEWBWJYKWBYZ6MGX2W3Y`, so the entries below name that one.
+
 ## Switch from a coding coach to a Chief of Staff (2026-12-15)
 
 - **Tried:** Pattern Coach, a coding tutor that recalls a learner's attempts. It had a working
@@ -14,7 +18,7 @@ What was tried, what was learned and what changed. Checkpoint IDs can be opened 
   memory there is no clash to find.
 - **Changed:** this repo became the Chief of Staff, narrowed to one moment: prepare a day and catch
   a clash between work and family. The coach's data and prototype were removed here, and the app
-  uses its own memory folder. Checkpoint `01M9XRGQ9KJZQMKDRSSPRR5J6Q`.
+  uses its own memory folder. Checkpoint `01M9XRYEWBWJYKWBYZ6MGX2W3Y`.
 
 ## Let code find the clash, not the model (2026-12-15)
 
@@ -24,7 +28,7 @@ What was tried, what was learned and what changed. Checkpoint IDs can be opened 
   the correction, but our check refused its time and said nothing about it. The likely cause is
   that the model copied "Correction from me:" in front of the words. Our check did not expect that.
 - **Changed:** quotes may include the speaker, and the app now says when it refuses a time. The
-  clash was found in every run since then. Checkpoint `01M9XRGQ9KJZQMKDRSSPRR5J6Q`.
+  clash was found in every run since then. Checkpoint `01M9XRYEWBWJYKWBYZ6MGX2W3Y`.
 
 ## Make the live demo faster (2026-12-15)
 
@@ -33,7 +37,7 @@ What was tried, what was learned and what changed. Checkpoint IDs can be opened 
 - **Learned:** about half of a prep was opening the memory. With memory open, low effort found the
   same commitments and the same clash in about 7 seconds instead of 9 to 12 (two runs of each).
 - **Changed:** the page opens the memory before it starts, recall uses low effort, and the clash is
-  shown before the draft is written. Checkpoint `01M9XRXF8WGSGQHMMFB8BMCHGQ`.
+  shown before the draft is written. Checkpoint `01M9XRYEWBWJYKWBYZ6MGX2W3Y`.
 
 The entries below are from the coding coach. The first two still apply to this app.
 
