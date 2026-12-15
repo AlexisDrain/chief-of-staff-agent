@@ -8,6 +8,7 @@ from types import SimpleNamespace
 from chief_of_staff.day import (
     Commitment,
     InputProblem,
+    Passage,
     check,
     clashes,
     day_choices,
@@ -115,6 +116,19 @@ class CheckTest(unittest.TestCase):
             listed = [found(domain=choice, quotes=["Gym at 2:00pm"])]
             [commitment], _ = check(listed, THURSDAY, told, ["work", "family"])
             self.assertEqual(commitment.domain, expected)
+
+    def test_domain_stored_with_a_note_beats_the_models_guess_but_not_a_source(self):
+        told = split_passages("told", "correction", "[Tuesday 2026-12-15 13:00] Me: Gym at 2:00pm")
+        told[0].about = "family"
+        listed = [found(domain="work", quotes=["Gym at 2:00pm"])]
+        [commitment], _ = check(listed, THURSDAY, told, ["work", "family"])
+        self.assertEqual(commitment.domain, "family")
+        both = [found(domain="work", quotes=["Gym at 2:00pm", found().quotes[0]])]
+        stored = told + [p for p in STORED if p.domain != "family"] + [
+            Passage("notes.md", "work", "Dentist", found().quotes[0])
+        ]
+        [commitment], _ = check(both, THURSDAY, stored, ["work", "family"])
+        self.assertEqual(commitment.domain, "work")  # the source passage wins
 
 
 class ReadingTest(unittest.TestCase):

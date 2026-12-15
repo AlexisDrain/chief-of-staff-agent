@@ -87,7 +87,8 @@ async def run(args: argparse.Namespace) -> None:
     elif args.command == "prep":
         await show_prep(memory, day)
     elif args.command in ("add", "correct"):
-        print("Remembered:", await memory.correct(args.text))
+        text, domain = await memory.correct(args.text)
+        print(f"Remembered: {text} (saved as {domain})")
     elif args.command == "forget":
         print("Removed:", await memory.forget_corrections())
     else:

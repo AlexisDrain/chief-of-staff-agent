@@ -134,9 +134,9 @@ def create_app(memory) -> Starlette:
             # "Next Friday" can mean two days. Nothing is saved until the user picks one.
             return {"remembered": None, "day": None, "choices": [named(d) for d in choices]}
         latest = None  # it may no longer be true
-        text = await memory.correct(text)
+        text, domain = await memory.correct(text)
         day, _ = find_day(text, date.today())
-        return {"remembered": text, "day": day and named(day), "choices": []}
+        return {"remembered": text, "domain": domain, "day": day and named(day), "choices": []}
 
     async def read_start() -> dict:
         saved = await memory.stored()

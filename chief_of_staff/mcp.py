@@ -103,7 +103,7 @@ def use_tool(name: str, given: dict, ask) -> str:
                 "Ask which one, then add it again with that date."
             )
         unclear = "" if answer["day"] else " No single day was recognized in it."
-        return f"Remembered: {answer['remembered']}.{unclear}"
+        return f"Remembered: {answer['remembered']}. Saved as {answer['domain']}.{unclear}"
     if not isinstance(given.get("day"), str):
         raise InputProblem("Say which day.")
     day = resolve_day(given["day"], date.today())

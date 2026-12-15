@@ -36,6 +36,7 @@ from cognee import SearchType  # noqa: E402
 from cognee.infrastructure.databases.exceptions import DatabaseNotCreatedError  # noqa: E402
 from cognee.infrastructure.files.utils.open_data_file import open_data_file  # noqa: E402
 from cognee.infrastructure.llm.config import get_llm_config  # noqa: E402
+from cognee.infrastructure.llm.LLMGateway import LLMGateway  # noqa: E402
 from cognee.tasks.ingestion.data_item import DataItem  # noqa: E402
 
 PREP_PROMPT = """You read one person's memory: notes, chats and what they told you.
@@ -60,6 +61,9 @@ every part of their life. Use only the context you are given.
 - quotes: the exact sentences, copied word for word from the relevant passages (not from the
   entities or facts), that show the commitment, its day and its time. When a correction was used,
   quote it too."""
+
+DOMAIN_PROMPT = """Which part of one person's life is this note about: {domains}, or other?
+Answer with that one word as domain. "I" and "Me" are that person."""
 
 DRAFT_PROMPT = """Two commitments of one person overlap. Using only the context, write one short
 message that person could send to solve it. "I" and "Me" in the context are that person.
@@ -97,6 +101,10 @@ class FoundCommitment(BaseModel):
 
 class FoundDay(BaseModel):
     commitments: list[FoundCommitment]
+
+
+class FoundDomain(BaseModel):
+    domain: str
 
 
 class FoundDraft(BaseModel):
@@ -143,13 +151,31 @@ async def load() -> list[str]:
     return list(SOURCES)
 
 
-async def correct(text: str) -> str:
-    """Remember something new, or something the user put right. Later answers use it."""
+async def correct(text: str) -> tuple[str, str]:
+    """Remember something new, or something the user put right. Later answers use it.
+
+    Returns the words saved and the part of life they were saved under. It is chosen once, here,
+    so the same note keeps the same color on every prep.
+    """
     text = with_date(tidy(text, "Your text", MAX_CORRECTION), date.today())
+    domain = await _classify(text)
     # The same shape as a chat message, so it can be dated and read back.
     line = f"[{datetime.now():%A %Y-%m-%d %H:%M}] Me to my assistant: {text}"
-    await _remember(line, "told directly", "correction")
-    return text
+    await _remember(line, "told directly", "correction", domain)
+    return text, domain
+
+
+async def _classify(text: str) -> str:
+    """The part of life a note belongs to: a source's domain, or other when unsure or on failure."""
+    known = list(dict.fromkeys(SOURCES.values()))
+    try:
+        found = await LLMGateway.acreate_structured_output(
+            text, DOMAIN_PROMPT.replace("{domains}", ", ".join(known)), FoundDomain
+        )
+        domain = found.domain.strip().lower()
+    except Exception:  # noqa: BLE001  a note is still worth saving without its domain
+        return "other"
+    return domain if domain in known else "other"
 
 
 async def forget_corrections() -> int:
@@ -223,7 +249,10 @@ async def stored() -> list[Passage]:
         async with open_data_file(item.raw_data_location, mode="r", encoding="utf-8") as file:
             source = item.label or "another app"
             title = f"Added {item.created_at:%A %Y-%m-%d}"
-            passages += split_passages(source, _domain(item), file.read(), title)
+            found = split_passages(source, _domain(item), file.read(), title)
+            for passage in found:
+                passage.about = _about(item)
+            passages += found
     if not passages:
         raise MemoryProblem("Memory is empty. Run the load command first.")
     return passages
@@ -258,11 +287,11 @@ async def _recall(question: str, prompt: str, shape: type[BaseModel]):
     return shape.model_validate(first.structured)
 
 
-async def _remember(text: str, label: str, domain: str) -> None:
+async def _remember(text: str, label: str, *node_set: str) -> None:
     await cognee.remember(
         DataItem(data=text, label=label, literal_text=True),
         dataset_name=DATASET,
-        node_set=[domain],
+        node_set=list(node_set),
         self_improvement=False,
     )
 
@@ -281,4 +310,13 @@ async def _items() -> list:
 
 def _domain(item) -> str:
     """Anything saved without a domain, for example through Cognee's MCP server, was told directly."""
-    return next(iter(json.loads(item.node_set or "[]")), "correction")
+    names = json.loads(item.node_set or "[]")
+    return "correction" if "correction" in names else next(iter(names), "correction")
+
+
+def _about(item) -> str:
+    """For something told directly, the part of life chosen when it was added. Empty if none was."""
+    names = json.loads(item.node_set or "[]")
+    if "correction" not in names:
+        return ""
+    return next((name for name in names if name != "correction"), "")

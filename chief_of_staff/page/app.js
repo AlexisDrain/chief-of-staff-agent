@@ -367,7 +367,7 @@ async function add(text) {
     // What is on the page was recalled before this was known.
     $('result').hidden = true;
     status($('prepStatus'), '', '');
-    return day ? `Remembered: “${answer.remembered}”`
+    return day ? `Remembered: “${answer.remembered}”, saved as ${answer.domain}`
       : 'Remembered, but I could not tell which day you mean, so it will not appear on any day. If it is for one day, add it again with a date like 2026-12-31.';
   });
   if (saved && choices.length) ask(text, choices);

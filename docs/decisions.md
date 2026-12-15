@@ -114,3 +114,15 @@ The entries below are from the coding coach. The first two still apply to this a
   page asks "Did you mean Fri, Dec 18 or Fri, Dec 25?" and saves the note with the chosen date, and
   the MCP tool names both dates. "Last <weekday>" is still refused.
   Checkpoint `01M9XXAVBWHJ2DW9G8AJ5GG1TF`.
+
+## Choose an added note's part of life once, when it is saved (2026-12-15)
+
+- **Tried:** added notes were stored only as "correction". At every prep the model chose work,
+  family or other for a commitment that only an added note backed up.
+- **Learned:** the same note, such as a dentist appointment for a child, could change color between
+  preps, and the user never saw what was assumed.
+- **Changed:** one short model call chooses the part of life when the note is added (other if it
+  fails), and it is stored next to "correction" in the note's node set. Prep uses it for commitments
+  backed only by added notes; a source file's part of life still wins. The page and the MCP tool say
+  "saved as family". Notes from other apps still fall back to the model's choice at prep.
+  Checkpoint `01M9XYBCQW0FW0AWAXKZF0HS6W`.
