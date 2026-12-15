@@ -1,0 +1,21 @@
+<cross-session-message from="local_0f0004b7-1579-47cd-a609-d527d32f9a31" from-name="Hackathon brainstorm: agent memory">
+New task: decide an added note's part of life (domain) once, when it is added, and store it, instead of re-guessing on every prep.
+
+## Current behaviour
+- `memory.add` (around `chief_of_staff/memory.py:150`) saves the text as "[date] Me to my assistant: ..." with `node_set=["correction"]`, whatever it's about.
+- At prep time, `chief_of_staff/day.py` (around line 226) gives each commitment the domain of its source passages when any come from a source file. Otherwise it uses the domain the model listed in `PREP_PROMPT` (`work`, `family` or `other`). So a brand-new added item like "Dentist for Mia Friday 12:30" is re-classified by the model on every prep, can change colour between preps, and the user never sees what was assumed.
+
+## What to change
+1. **At add time, choose the domain once.** Classify the added text into one of the known domains (`SOURCES` values: work, family) or `other`. A small model call via Cognee's LLM setup is fine; keep it cheap and fall back to `other` on any failure. A correction about something already in the sources can stay as it is today: the source passage's domain wins at prep.
+2. **Store it** with the item, so it survives restarts. For example, `node_set=["correction", "<domain>"]` or another field. Keep `_domain()` and `forget_corrections()` working: `forget` must still remove every added item and keep the two sources. Items saved without a domain, e.g. through Cognee's own MCP server, must still work.
+3. **Use the stored domain at prep** for commitments supported only by added notes, instead of the model's per-prep guess. Source-file passages still win as today.
+4. **Show it** on the page after saving, e.g. "Saved as family" next to the existing confirmation, and in the MCP `add` tool's reply.
+5. Don't add a UI to change the domain, or support new domains. Those are out of scope.
+
+## Done means
+- Unit tests cover: the stored domain is used at prep for an added-only commitment; source passages still win; an item with no stored domain still works; `forget` still removes added items. No key or network in tests (mock the classifier).
+- README "How it works" and "Known weak points" are updated if relevant, plus a short `docs/decisions.md` entry in the Tried / Learned / Changed style, citing this change's checkpoint ID after committing.
+- **Branching:** PR #7 (`fix/next-weekday`) isn't merged yet and touches the same files. Branch off `fix/next-weekday` (e.g. `feat/domain-on-add`), open the PR against `main`, and say in the description that it builds on #7 and should be merged after it. Don't merge anything.
+
+Same constraints as before: check `entire status` before committing; public repo, so fictional data only; don't run load/forget/prep against the real memory, since the page may be running; don't touch `.env`. Keep it small: submissions are due 4:30 PM PST.
+</cross-session-message>
