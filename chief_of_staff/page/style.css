@@ -76,5 +76,31 @@ summary{padding:11px 0;cursor:pointer;font-weight:600}
 textarea{display:block;width:100%;margin-bottom:10px;padding:10px 12px;background:var(--card);border:1px solid var(--soft);border-radius:10px;resize:vertical}
 #corrections li{padding:8px 0;border-top:1px solid var(--line);overflow-wrap:anywhere}
 #corrections li:first-child{border-top:0}
+
+/* Between phone and desktop: the phone layout as a sheet with a little more room. */
+@media(min-width:600px){body{padding:24px}main{max-width:560px;min-height:0;padding:24px 28px 36px;border-radius:24px;box-shadow:0 12px 40px #16202b2e}#clash{margin-inline:-28px;padding-inline:28px}}
+
+/* Desktop: the same page with time running left to right, work above the line, family below. */
+@media(min-width:960px){
+main{max-width:1240px;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);column-gap:56px;align-items:start;padding:28px 40px 44px}
+header,#result{grid-column:1/-1}
+#ask,#correct{grid-row:2;margin-top:0}
+#correct{padding-top:14px}
+#clash{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);column-gap:56px;margin-inline:-40px;padding-inline:40px}
+#clash h3{margin-top:0}
+.lines{display:grid;grid-template-columns:72px minmax(0,1fr);grid-template-rows:auto auto auto;margin-top:16px}
+.sides{grid-row:1/4;grid-template-columns:none;grid-template-rows:subgrid;margin:0}
+.sides .work{align-self:end;padding-bottom:20px}
+.sides .family{grid-column:1;grid-row:3;padding-top:20px}
+#timeline{grid-column:2;grid-row:1/4;display:grid;grid-template-rows:subgrid;grid-auto-flow:column;grid-auto-columns:minmax(132px,1fr);overflow-x:auto}
+#timeline::before{display:none}
+#timeline li,#timeline li.clashing{grid-row:1/4;grid-template-columns:minmax(0,1fr);grid-template-rows:subgrid;margin:0;padding:12px 6px}
+#timeline li::before{content:"";grid-row:2;grid-column:1;height:2px;margin:0 -6px;background:var(--line)}
+#timeline .time{position:relative;grid-row:2;grid-column:1;margin:10px 0;padding:3px 8px}
+#timeline .card{grid-column:1}
+.card.work{grid-row:1;align-self:end}
+#timeline .card.family{grid-row:3;align-self:start}
+#memory{columns:2;column-gap:56px}
+details{break-inside:avoid}
+}
 [hidden]{display:none!important}
-@media(min-width:700px){body{padding:24px 0}main{min-height:0;border-radius:28px;box-shadow:0 12px 40px #16202b2e}}

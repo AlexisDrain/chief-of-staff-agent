@@ -114,7 +114,7 @@ function show(prep) {
   $('timeline').replaceChildren(...timeline(commitments, clashes));
   document.querySelector('.sides').hidden = !commitments.length;
   $('notices').replaceChildren(
-    ...unknown.map(c => el('li', '', `I don't know the time of “${c.what}”, so I can't check it for clashes. Tell me below if you know it.`)),
+    ...unknown.map(c => el('li', '', `I don't know the time of “${c.what}”, so I can't check it for clashes. If you know it, tell me under “Put something right”.`)),
     ...commitments.filter(c => c.unconfirmed).map(c => el('li', '', `${c.unconfirmed} for “${c.what}” is not in your stored words, so I left it out.`)),
     ...(prep.unsupported ? [el('li', '', `I left out ${prep.unsupported} item(s) that no stored words back up.`)] : []));
   $('clash').hidden = !clashes.length;
