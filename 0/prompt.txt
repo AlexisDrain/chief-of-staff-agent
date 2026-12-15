@@ -1,0 +1,33 @@
+Background (from the session that started this one):
+This is a one-day hackathon project (Agentic AI Hackathon 2.0, Track 2: Persistent Personal Agent). Submissions close at 4:30 PM PST today, December 15, 2026, so prefer the simplest thing that works. Two people share the repo `AlexisDrain/chief-of-staff-agent`; the partner may push their own branches, so fetch before pushing and never force-push.
+
+Rules that decide qualification: at least two small distinct sources in Cognee; the agent queries Cognee at runtime with no hard-coded answers; a fresh start must still recall earlier learning; memory must be essential to the product; and the repo is built with Entire, with one real decision shown from its checkpoint. Bonus points exist for learning from feedback (Cognee `improve`), a domain ontology, visible memory and loading a checkpoint excerpt into Cognee. Judging weights: Cognee depth 25%, technical execution 25%, impact 20%, use of Entire 15%, demo 10%, security 5%.
+
+Privacy: the repo is public, and Entire checkpoints publish this session's prompts and transcript. Never print, read aloud or commit the contents of `.env`, and never ask the user to paste a key. Check only whether the file and setting names exist. `.env` does not exist yet: the user will create it themselves with `LLM_PROVIDER` and `LLM_API_KEY`. Their provider is not known. With an OpenAI key, Cognee reuses it for embeddings by default (`openai/text-embedding-3-large`); with another provider the embedding settings must be set as well, and `fastembed` is the local option. Do everything that needs no key while waiting. Keep local paths and personal details out of committed files. The local git identity is already set to a GitHub no-reply address; leave it.
+
+Known facts: this is a Windows 11 PC. Set `PYTHONUTF8=1` when running Cognee. `origin` is an Entire mirror of GitHub. Direct pushes to `main` were refused with "protected branch" for an unknown reason, while new branches push fine and pull requests merge, so use branches and pull requests and do not try to get around the refusal.
+
+`prototype/coding-tutor.html` is a scripted design mockup made outside Entire tracking. Use it only as a reference for the product idea (skill map, habits linked across problems, help that worked); do not copy its code. Never copy LeetCode problem statements: titles and links only, or original wording. Later, learner code must run only in the browser, never on the server. The Snyk command-line tool is at `D:\DProjects\AI\Hackathon-AgenticAI\snyk.exe`; its sign-in state is unknown, and dependency findings count against the security score, so mention when the lockfile is ready to scan.
+
+Task:
+Build the memory core of Pattern Coach, a personal coding-practice tutor, in this repo. Stop before any web UI.
+
+Work in this order:
+
+1. Confirm tracking. Run `entire status` and check that THIS session is being recorded. If it isn't, stop and tell the user before writing any code.
+2. Create a feature branch such as `memory-core`. Commit Entire's setup files (`.entire/settings.json`, `.entire/.gitignore`, `.claude/settings.json`).
+3. First checkpoint: make one small, real change (for example the two sample data files below), commit it, then confirm it with `entire checkpoint list` and `entire checkpoint explain <id>`. Tell the user the ID.
+4. Data, in `data/`, small and made up, in original wording:
+   - a notes file on topics and patterns: which topics build on which (for example dynamic programming builds on backtracking, which builds on recursion; trees build on recursion; sliding window builds on hash maps and two pointers), the typical mistake for each, and what helps
+   - an attempt history for one fictional learner: problem title, topic, result (solved alone, solved with help, got stuck), mistake, and which help worked. Make the learner weak at dynamic programming AND recursion, and strong at arrays and binary search.
+5. Dependencies: add `pyproject.toml` and `uv.lock` with as few direct dependencies as possible beyond Cognee. Cognee 1.6.13 is already installed in the git-ignored `.venv` (Python 3.12, made with uv), and its no-key `cognee-cli demo` passed there.
+6. Write a small Python module plus command line with three commands: `load` (remember both sources), `ask "<question>"` (recall at runtime, printing the answer and the sources behind it), and `record` (save a new attempt or a learner's feedback to memory). Check the installed Cognee's real API in `.venv/Lib/site-packages/cognee` instead of assuming signatures. Keep Cognee's data and system folders in a fixed, git-ignored folder inside the project so memory survives restarts. Keep the sources identifiable. Handle a missing key or empty memory with a clear message.
+7. Prove the restart once a key is available: run `load`, then run `ask "What should I practice next, and why?"` in a separate new process. A good answer uses facts found only in the sample data and traces the weakness in dynamic programming back to recursion. Then `record` something new and confirm that another fresh process recalls it. Show the real output, including failures.
+
+Commit in small steps so each memory feature gets its own checkpoint. When something doesn't work and the approach changes, note what was tried, what was learned, what changed and the checkpoint ID in `docs/decisions.md`. Record only what really happened.
+
+Done means: the branch has the commits above, the restart test passes with real output shown (or is clearly reported as waiting for the key), and the user has the checkpoint IDs and a short list of what is next.
+
+Before the FIRST push, show the user what the checkpoints captured (`entire checkpoint explain <id> --full`), point out anything personal, and ask for a go-ahead. Then push the branch and open a pull request into `main`. Don't merge it.
+
+Shared notes folder for this group of sessions (outside the repo; read siblings' notes there, leave hand-over notes or large findings there instead of pasting them into messages): C:\Users\alexi\AppData\Local\Claude-Data\claude_pzs8sxrjxfjjc\side-session-notes\local_f2e5a1db-60e8-4cad-99af-fc5a183937cd
