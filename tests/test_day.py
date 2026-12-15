@@ -10,10 +10,12 @@ from chief_of_staff.day import (
     InputProblem,
     check,
     clashes,
+    find_day,
     resolve_day,
     split_passages,
     tidy,
     times_in,
+    with_date,
 )
 
 DATA = Path(__file__).resolve().parent.parent / "data"
@@ -41,6 +43,7 @@ def found(**changes):
         "start": "14:00",
         "end": "14:30",
         "waiting": "",
+        "domain": "work",
         "quotes": ["The dentist is on Thursday from 2:00pm to 2:30pm."],
     }
     return SimpleNamespace(**{**entry, **changes})
@@ -69,7 +72,7 @@ class ClashTest(unittest.TestCase):
 
 class CheckTest(unittest.TestCase):
     def test_backed_up_commitment_keeps_its_time_and_source(self):
-        [commitment], unsupported = check([found()], THURSDAY, STORED)
+        [commitment], unsupported = check([found()], THURSDAY, STORED, ["family"])
         self.assertEqual((commitment.start, commitment.end), (time(14), time(14, 30)))
         self.assertEqual(commitment.passages, [STORED[1]])
         self.assertEqual(unsupported, 0)
@@ -77,38 +80,66 @@ class CheckTest(unittest.TestCase):
     def test_time_that_is_not_in_the_quotes_is_unknown(self):
         quotes = ["[Sunday 2026-12-13 18:52] Me: Yes, I've got choir practice on Thursday."]
         for guess in ("15:00", "18:52"):  # a plain guess, and when the message was sent
-            [commitment], _ = check([found(start=guess, quotes=quotes)], THURSDAY, STORED)
+            [commitment], _ = check([found(start=guess, quotes=quotes)], THURSDAY, STORED, ["family"])
             self.assertEqual((commitment.start, commitment.end), (None, None))
             self.assertEqual(commitment.unconfirmed, guess)
-        [commitment], _ = check([found(start="", end="", quotes=quotes)], THURSDAY, STORED)
+        [commitment], _ = check([found(start="", end="", quotes=quotes)], THURSDAY, STORED, ["family"])
         self.assertEqual((commitment.start, commitment.unconfirmed), (None, ""))
 
     def test_quote_may_include_who_said_it(self):
         for quote in ("Kim: the dentist is on Thursday from 2:00pm to 2:30pm", CHAT.split("\n")[1]):
-            [commitment], _ = check([found(quotes=[quote])], THURSDAY, STORED)
+            [commitment], _ = check([found(quotes=[quote])], THURSDAY, STORED, ["family"])
             self.assertEqual(commitment.start, time(14))
 
     def test_invented_quotes_and_other_days_are_left_out(self):
         listed = [found(quotes=["Lunch at 2:00pm"]), found(quotes=[""]), found(date="2026-12-18")]
-        self.assertEqual(check(listed, THURSDAY, STORED), ([], 2))
+        self.assertEqual(check(listed, THURSDAY, STORED, ["family"]), ([], 2))
 
     def test_correction_adds_the_missing_time(self):
         saved = STORED + split_passages(
             "correction", "correction", "[Tuesday 2026-12-15 13:00] Correction from me: Choir is at 4pm"
         )
         quotes = ["Yes, I've got choir practice on Thursday.", "Choir is at 4pm"]
-        [commitment], _ = check([found(start="16:00", end="", quotes=quotes)], THURSDAY, saved)
+        [commitment], _ = check([found(start="16:00", end="", quotes=quotes)], THURSDAY, saved, ["family"])
         self.assertEqual(commitment.start, time(16))
         self.assertEqual([p.domain for p in commitment.passages], ["family", "correction"])
 
 
+    def test_source_decides_the_domain_and_the_model_only_fills_a_gap(self):
+        [commitment], _ = check([found()], THURSDAY, STORED, ["work", "family"])
+        self.assertEqual(commitment.domain, "family")
+        told = split_passages("told", "correction", "[Tuesday 2026-12-15 13:00] Me: Gym at 2:00pm")
+        for choice, expected in [("work", "work"), ("<b>", "other"), ("", "other")]:
+            listed = [found(domain=choice, quotes=["Gym at 2:00pm"])]
+            [commitment], _ = check(listed, THURSDAY, told, ["work", "family"])
+            self.assertEqual(commitment.domain, expected)
+
+
 class ReadingTest(unittest.TestCase):
+    def test_day_in_a_sentence_is_kept_as_a_date(self):
+        for text, day, dated in [
+            ("Pick up my child at 10 pm tomorrow", date(2026, 12, 16), True),
+            ("Dinner tonight at 8pm", TUESDAY, True),
+            ("Dentist on Friday at 4pm", date(2026, 12, 18), True),
+            ("Dentist on 2026-12-31 at 4pm", date(2026, 12, 31), False),
+            ("School pickup is always 3pm on Thursdays", THURSDAY, False),
+            ("Gym every Thursday", THURSDAY, False),
+            ("Dentist next Friday", None, False),
+            ("Buy milk", None, False),
+            ("Dentist on 2026-02-31", None, False),
+        ]:
+            with self.subTest(text=text):
+                self.assertEqual(find_day(text, TUESDAY)[0], day)
+                expected = f"{text} ({day:%A} {day})" if dated else text
+                self.assertEqual(with_date(text, TUESDAY), expected)
+
     def test_times_in_text(self):
         for text, expected in [
             ("always 3pm on Thursdays", {time(15)}),
             ("from 10:00am to 11:30 a.m.", {time(10), time(11, 30)}),
             ("12am, 12pm or noon", {time(0), time(12)}),
             ("pick up at 3", {time(3), time(15)}),
+            ("by 2026-12-17 at 10 pm", {time(22)}),
             ("at 15:20", {time(15, 20)}),
             ("on 2026-12-17 I need 24 cupcakes", set()),
             ("at 3:75pm, 13pm", set()),

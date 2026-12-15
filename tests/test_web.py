@@ -9,7 +9,7 @@ from starlette.testclient import TestClient
 
 from chief_of_staff import memory as real
 from chief_of_staff.day import Commitment, Passage, clashes, tidy
-from chief_of_staff.web import create_app, describe
+from chief_of_staff.web import create_app
 
 URL = "http://127.0.0.1"
 TODAY = date.today().isoformat()
@@ -31,9 +31,10 @@ class FakeMemory:
         self.days.append(day)
         note = Passage("notes.md", "work", "Call", "Call at 3pm")
         message = Passage("chat.md", "family", "Kim", "Choir at 3pm")
+        start = time(15) if self.corrections else None
         listed = [
-            Commitment("Call", "event", time(15), time(16), "Kim", [note]),
-            Commitment(self.what, "event", time(15) if self.corrections else None, None, "", [message]),
+            Commitment("Call", "event", time(15), time(16), "Kim", [note], "work"),
+            Commitment(self.what, "event", start, None, "", [message], "family"),
         ]
         return real.Prep(day, listed, clashes(listed), 0)
 
@@ -70,9 +71,11 @@ class PageTest(unittest.TestCase):
     def test_each_domain_is_listed_once_so_it_gets_one_color(self):
         self.assertEqual(self.client.get("/api/start").json()["domains"], ["work", "health"])
 
-    def test_commitment_known_only_from_a_correction_has_no_domain(self):
-        told = Passage("correction", "correction", "Me", "Dentist at 4pm")
-        self.assertEqual(describe(Commitment("x", "event", None, None, "", [told]))["domain"], "other")
+    def test_adding_something_returns_the_day_to_show(self):
+        tomorrow = date.today() + timedelta(days=1)
+        added = self.post("/api/corrections", {"text": "Pick up my child at 10 pm tomorrow"}).json()
+        self.assertEqual(added["day"], {"date": tomorrow.isoformat(), "name": f"{tomorrow:%A}"})
+        self.assertIsNone(self.post("/api/corrections", {"text": "Buy milk"}).json()["day"])
 
     def test_draft_is_only_for_the_day_that_was_prepared(self):
         self.memory.corrections.append("x")

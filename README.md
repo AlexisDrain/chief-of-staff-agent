@@ -27,20 +27,24 @@ The sample data is set in the week of Tuesday 2026-12-15.
    (`--port` changes the number).
 2. Choose Thursday and press **Prep me**. The school pickup has no time in memory, so the app says
    that it can't check it, and finds no clash.
-3. Under **Put something right**, save "School pickup is always 3pm on Thursdays".
+3. Under **Add something**, save "School pickup is always 3pm on Thursdays".
 4. Stop the page with Ctrl+C and start it again. Only the stored memory is left.
 5. Prep Thursday again. Now the pickup clashes with the 3pm investor call. The page shows both
    sources, your correction and a message to copy. Nothing is ever sent.
    Choose **Show source** on any other card to see the stored words behind it.
 
-To rehearse again, stop the page and run `uv run python -m chief_of_staff forget`. It removes the
-corrections and keeps the two sources.
+To rehearse again, stop the page and run `uv run python -m chief_of_staff forget`. It removes
+everything you added and keeps the two sources.
+
+You can also add something new, such as "Pick up my child at 10 pm tomorrow". It is saved with its
+date, and the page shows that day right away. Say which day you mean: without one, it can't be put
+on an agenda.
 
 The same steps work without the page:
 
 ```
 uv run python -m chief_of_staff prep thursday
-uv run python -m chief_of_staff correct "School pickup is always 3pm on Thursdays"
+uv run python -m chief_of_staff add "School pickup is always 3pm on Thursdays"
 uv run python -m chief_of_staff prep thursday
 ```
 

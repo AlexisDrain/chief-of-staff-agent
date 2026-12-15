@@ -22,6 +22,7 @@ from chief_of_staff.day import (
     overlaps,
     split_passages,
     tidy,
+    with_date,
 )
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -51,11 +52,14 @@ from cognee.infrastructure.files.utils.open_data_file import open_data_file  # n
 from cognee.infrastructure.llm.config import get_llm_config  # noqa: E402
 from cognee.tasks.ingestion.data_item import DataItem  # noqa: E402
 
-PREP_PROMPT = """You read one person's memory: notes, chats and corrections they made.
+PREP_PROMPT = """You read one person's memory: notes, chats and what they told you.
 "I" and "Me" are that person. List every commitment they have on the day asked about, from
 every part of their life. Use only the context you are given.
 
 - Leave out things that only concern other people, and requests the person did not agree to.
+- Lines from "Me to my assistant" or "Correction from me" are what the person told you directly.
+  Each is either a new commitment, which counts without any other source, or a correction.
+- "Tomorrow" and weekdays count from the date at the start of the line.
 - A statement about what always happens on a weekday applies to that day. Combine it with the
   commitment it is about, as one entry.
 - When memories disagree, the newest correction wins.
@@ -63,6 +67,7 @@ every part of their life. Use only the context you are given.
   someone something by a time.
 - date: YYYY-MM-DD. start and end: 24-hour HH:MM, for a task start is when it is due. Leave a time
   empty when the context does not state it. Never estimate a time or a duration.
+- domain: the part of life it belongs to: {domains}, or other.
 - waiting: the name of whoever is waiting for this person, or empty.
 - what: a few words, with the names involved.
 - quotes: the exact sentences, copied word for word from the relevant passages (not from the
@@ -99,6 +104,7 @@ class FoundCommitment(BaseModel):
     start: str
     end: str
     waiting: str
+    domain: str
     quotes: list[str]
 
 
@@ -151,11 +157,11 @@ async def load() -> list[str]:
 
 
 async def correct(text: str) -> str:
-    """Remember something the user put right. Later answers use it, also after a restart."""
-    text = tidy(text, "Your correction", MAX_CORRECTION)
+    """Remember something new, or something the user put right. Later answers use it."""
+    text = with_date(tidy(text, "Your text", MAX_CORRECTION), date.today())
     # The same shape as a chat message, so it can be dated and read back.
-    line = f"[{datetime.now():%A %Y-%m-%d %H:%M}] Correction from me: {text}"
-    await _remember(line, "correction", "correction")
+    line = f"[{datetime.now():%A %Y-%m-%d %H:%M}] Me to my assistant: {text}"
+    await _remember(line, "told directly", "correction")
     return text
 
 
@@ -182,13 +188,14 @@ async def warm_up() -> None:
 async def prep(day: date) -> Prep:
     """Recall the commitments for one day, then check them in ordinary code."""
     saved = await stored()
+    known = list(dict.fromkeys(SOURCES.values()))
     found = await _recall(
         f"What have I agreed to do on {day:%A} {day}, what is due, and who is waiting for me? "
         f"Include anything that repeats every {day:%A}.",
-        PREP_PROMPT,
+        PREP_PROMPT.replace("{domains}", ", ".join(known)),
         FoundDay,
     )
-    commitments, unsupported = check(found.commitments, day, saved)
+    commitments, unsupported = check(found.commitments, day, saved, known)
     return Prep(day, commitments, clashes(commitments), unsupported)
 
 

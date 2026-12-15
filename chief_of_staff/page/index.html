@@ -31,7 +31,7 @@
     </section>
 
     <section aria-labelledby="dayTitle">
-      <h2 id="dayTitle"></h2>
+      <div class="title"><h2 id="dayTitle"></h2><button type="button" id="addHere">+ Add</button></div>
       <p id="verdict"></p>
       <ul id="legend" aria-hidden="true"></ul>
       <ol id="timeline"></ol>
@@ -53,11 +53,11 @@
   </div>
 
   <section id="correct" aria-labelledby="correctTitle">
-    <h2 id="correctTitle">Put something right</h2>
+    <h2 id="correctTitle">Add something</h2>
     <form id="correctForm">
-      <label for="text">I remember it from now on, also after a restart.</label>
-      <textarea id="text" rows="2" required></textarea>
-      <button type="submit">Remember this</button>
+      <label for="text">Something new, or a correction to what I know. Say which day and time.</label>
+      <textarea id="text" rows="2" required placeholder="Pick up my child at 10 pm tomorrow"></textarea>
+      <button class="main" type="submit">Add to memory</button>
     </form>
     <p class="status" id="correctStatus" role="status"></p>
     <div id="told" hidden><h3>What you told me</h3><ul id="corrections"></ul></div>

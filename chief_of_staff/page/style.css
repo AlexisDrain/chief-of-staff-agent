@@ -41,6 +41,7 @@ blockquote{background:var(--card);border-radius:14px 14px 14px 3px;padding:12px 
 .note{margin-left:10px;font-size:14px;color:var(--soft)}
 .warn{margin-bottom:12px;font-weight:600}
 
+.title{display:flex;justify-content:space-between;align-items:center;gap:12px}
 #verdict{margin-top:4px}
 /* One color per part of life, all dark enough for white text. Red is kept for clashes. */
 .c0{--c:#2b5fc7}.c1{--c:#1b7a52}.c2{--c:#7a3fb0}.c3{--c:#955400}.c4{--c:#0b7083}.c5{--c:#b02a70}.c-other{--c:#556270}
@@ -88,6 +89,7 @@ main{max-width:1240px;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,
 header,#result{grid-column:1/-1}
 #ask,#correct{grid-row:2;margin-top:0}
 #correct{padding-top:14px}
+#correctForm button.main{width:auto;min-height:44px;font-size:16px}
 #clash{margin-inline:-40px;padding-inline:40px}
 #goToClash{display:none}
 /* Row one holds the times and cards. The open one runs down into its sources in row two. */

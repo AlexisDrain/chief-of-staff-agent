@@ -35,6 +35,7 @@ class Commitment:
     end: time | None
     waiting: str  # who is waiting for the user, empty when nobody is
     passages: list[Passage] = field(default_factory=list)
+    domain: str = "other"  # the part of life it belongs to
     unconfirmed: str = ""  # a time the model gave that its quotes do not contain
 
 
@@ -66,6 +67,32 @@ def resolve_day(text: str, today: date) -> date:
 
 
 STAMP = re.compile(r"\[[^\]]*\]")
+def find_day(text: str, today: date) -> tuple[date | None, bool]:
+    """The day a sentence is about, and whether it repeats every week.
+
+    Only words with one clear meaning count. "Next Friday" does not: people mean different days.
+    """
+    words = text.lower()
+    if found := re.search(r"\b\d{4}-\d\d-\d\d\b", words):
+        try:
+            return date.fromisoformat(found[0]), False
+        except ValueError:
+            return None, False
+    if found := re.search(r"\b(today|tonight|tomorrow)\b", words):
+        return today + timedelta(days=found[0] == "tomorrow"), False
+    found = re.search(rf"(\w+\s+)?\b({'|'.join(WEEKDAYS)})(s?)\b", words)
+    if not found or (found[1] or "").strip() in ("next", "last"):
+        return None, False
+    repeats = bool(found[3] or re.search(r"\b(every|each|always|weekly)\b", words))
+    return resolve_day(found[2], today), repeats
+
+
+def with_date(text: str, today: date) -> str:
+    """The same words with their date, because "tomorrow" means nothing when read next week."""
+    day, repeats = find_day(text, today)
+    return text if day is None or repeats or str(day) in text else f"{text} ({day:%A} {day})"
+
+
 MESSAGE = re.compile(r"\[(?P<when>[^\]]+)\] (?P<who>[^:]+): (?P<text>.*)")
 
 
@@ -79,7 +106,7 @@ def split_passages(source: str, domain: str, text: str) -> list[Passage]:
 
 
 CLOCK = re.compile(
-    r"(?<![\d:-])(?P<hour>\d{1,2})(?::(?P<minute>\d\d))?\s*(?P<half>[ap]\.?m\b)?", re.IGNORECASE
+    r"(?<![\d:-])(?P<hour>\d{1,2})(?!\d)(?::(?P<minute>\d\d))?\s*(?P<half>[ap]\.?m\b)?", re.IGNORECASE
 )
 
 
@@ -114,10 +141,13 @@ def _clock(text: str, allowed: set[time]) -> time | None:
     return value if value in allowed else None
 
 
-def check(found: list, day: date, stored: list[Passage]) -> tuple[list[Commitment], int]:
+def check(
+    found: list, day: date, stored: list[Passage], known: list[str]
+) -> tuple[list[Commitment], int]:
     """The commitments for this day that stored words back up, and how many had none.
 
-    found holds what the model listed: what, kind, date, start, end, waiting and quotes.
+    found holds what the model listed: what, kind, date, start, end, waiting, domain and quotes.
+    known holds the domains of the sources. The model only chooses one when no source does.
     """
     kept, unsupported = [], 0
     for item in found:
@@ -142,9 +172,18 @@ def check(found: list, day: date, stored: list[Passage]) -> tuple[list[Commitmen
         if start is None or (end and end <= start):
             end = None
         unconfirmed = item.start if start is None else ""
+        chosen = item.domain if item.domain in known else "other"
+        domain = next((p.domain for p in passages if p.domain != "correction"), chosen)
         kept.append(
             Commitment(
-                item.what, item.kind, start, end, item.waiting.strip(), passages, unconfirmed
+                item.what,
+                item.kind,
+                start,
+                end,
+                item.waiting.strip(),
+                passages,
+                domain,
+                unconfirmed,
             )
         )
     kept.sort(key=lambda c: (c.start is None, c.start or time(0)))

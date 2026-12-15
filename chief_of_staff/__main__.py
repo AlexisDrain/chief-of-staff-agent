@@ -1,4 +1,4 @@
-"""Command line for Chief of Staff: python -m chief_of_staff load | prep | correct | forget | web."""
+"""Command line for Chief of Staff: python -m chief_of_staff load | prep | add | correct | forget | web."""
 
 import argparse
 import asyncio
@@ -15,9 +15,11 @@ def parse() -> argparse.Namespace:
     commands.add_parser("load", help="remember the meeting notes and the family chat")
     prep = commands.add_parser("prep", help="prepare a day from memory")
     prep.add_argument("day", help="today, tomorrow, a weekday or a date like 2026-12-31")
-    correct = commands.add_parser("correct", help="tell it something it should know from now on")
+    correct = commands.add_parser(
+        "add", aliases=["correct"], help="tell it something new, or put something right"
+    )
     correct.add_argument("text")
-    commands.add_parser("forget", help="remove all saved corrections, for example to rehearse")
+    commands.add_parser("forget", help="remove everything you told it, for example to rehearse")
     web = commands.add_parser("web", help="open the page in a browser on this computer")
     web.add_argument("--port", type=int, default=8000)
     return parser.parse_args()
@@ -81,10 +83,10 @@ async def run(args: argparse.Namespace) -> None:
         print("Remembered:", ", ".join(await memory.load()))
     elif args.command == "prep":
         await show_prep(memory, day)
-    elif args.command == "correct":
+    elif args.command in ("add", "correct"):
         print("Remembered:", await memory.correct(args.text))
     elif args.command == "forget":
-        print("Corrections removed:", await memory.forget_corrections())
+        print("Removed:", await memory.forget_corrections())
     else:
         from chief_of_staff import web
 

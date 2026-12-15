@@ -19,7 +19,7 @@ from starlette.requests import Request
 from starlette.responses import FileResponse, JSONResponse
 from starlette.routing import Route
 
-from chief_of_staff.day import Commitment, InputProblem, resolve_day, tidy
+from chief_of_staff.day import Commitment, InputProblem, find_day, resolve_day, tidy
 
 HOST = "127.0.0.1"
 PAGE = Path(__file__).resolve().parent / "page"
@@ -63,13 +63,11 @@ async def read_json(request: Request) -> dict:
 
 
 def describe(commitment: Commitment) -> dict:
-    """One commitment as JSON, with the part of life its first note or message came from."""
-    domains = [p.domain for p in commitment.passages if p.domain != "correction"]
+    """One commitment as JSON, with its times as text."""
     return {
         **asdict(commitment),
         "start": commitment.start and commitment.start.strftime("%H:%M"),
         "end": commitment.end and commitment.end.strftime("%H:%M"),
-        "domain": domains[0] if domains else "other",
     }
 
 
@@ -120,7 +118,9 @@ def create_app(memory) -> Starlette:
     async def save_correction(data: dict) -> dict:
         nonlocal latest
         latest = None  # it may no longer be true
-        return {"remembered": await memory.correct(data.get("text"))}
+        text = await memory.correct(data.get("text"))
+        day, _ = find_day(text, date.today())
+        return {"remembered": text, "day": day and {"date": day.isoformat(), "name": f"{day:%A}"}}
 
     async def read_start() -> dict:
         today = date.today()

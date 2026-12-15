@@ -158,7 +158,7 @@ function show(prep) {
   open(rows.find(row => row.contains(draftBox)));
   $('legend').replaceChildren(...legend(commitments));
   $('notices').replaceChildren(
-    ...unknown.map(c => el('li', '', `I don't know the time of “${c.what}”, so I can't check it for clashes. If you know it, tell me under “Put something right”.`)),
+    ...unknown.map(c => el('li', '', `I don't know the time of “${c.what}”, so I can't check it for clashes. If you know it, tell me under “Add something”.`)),
     ...commitments.filter(c => c.unconfirmed).map(c => el('li', '', `${c.unconfirmed} for “${c.what}” is not in your stored words, so I left it out.`)),
     ...(prep.unsupported ? [el('li', '', `I left out ${prep.unsupported} item(s) that no stored words back up.`)] : []));
   $('clash').hidden = !clashes.length;
@@ -225,6 +225,11 @@ $('goToClash').onclick = () => {
   row.scrollIntoView();
   row.querySelector('.card').focus({preventScroll: true});
 };
+$('addHere').onclick = () => {
+  if (!$('text').value.trim()) $('text').value = `On ${shown.name} ${shown.date}: `;
+  $('correct').scrollIntoView({block: 'nearest'});
+  $('text').focus({preventScroll: true});
+};
 $('days').onchange = label;
 $('prepForm').onsubmit = event => {
   event.preventDefault();
@@ -235,16 +240,24 @@ $('correctForm').onsubmit = async event => {
   event.preventDefault();
   const text = $('text').value.trim();
   if (!text) return;
+  let day = null;
   const saved = await work($('correctStatus'), 'Adding it to memory. This takes about 10 seconds.', async () => {
-    await call('/api/corrections', {text});
+    const answer = await call('/api/corrections', {text});
+    day = answer.day;
     event.target.reset();
     await showStart();
     // What is on the page was recalled before this was known.
     $('result').hidden = true;
     status($('prepStatus'), '', '');
-    return 'Remembered';
+    return day ? `Remembered: “${answer.remembered}”`
+      : 'Remembered, but I could not tell which day you mean. If it is for one day, add it again with a date like 2026-12-31.';
   });
-  if (saved) $('prep').focus();
+  if (!saved || !day) return;
+  // Show the day it is about, so the new item or the change is visible right away.
+  const radio = [...document.querySelectorAll('#days input')].find(input => input.value === day.date);
+  if (radio) { radio.checked = true; label(); }
+  $('ask').scrollIntoView({block: 'nearest'});
+  prep(day);
 };
 $('copy').onclick = async () => {
   try {
