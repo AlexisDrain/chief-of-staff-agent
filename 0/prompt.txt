@@ -1,0 +1,18 @@
+<cross-session-message from="local_0f0004b7-1579-47cd-a609-d527d32f9a31" from-name="Hackathon brainstorm: agent memory">
+Next task, after the deadline heads-up PR is open: in the day graph, merge the boxes that mean the user ("me", "user", etc.) into one node labelled "You".
+
+## Why
+The "How your memory connects this day" card shows "me" and "user" as two separate boxes. Cognee extracts "me" from the sources ("Me: …", "I promised…") and often "user" from notes added via the page ("Me to my assistant: …"). `chief_of_staff/graph.py` draws Cognee's graph as stored, so the same person appears twice.
+
+## What to change (display only, no memory or model changes)
+1. In `day_graph` in `chief_of_staff/graph.py`, before choosing columns, treat Entity nodes whose label (case-insensitive, trimmed) is one of `me`, `i`, `myself`, `user`, `the user` as one person. Keep one node id, label it "You", point every edge that touched any of them to that id, drop self-loops, and de-duplicate edges with the same source, target and label. Merge their `belongs_to_set` domains.
+2. Don't merge other entities. Exact label matches only, no fuzzy matching.
+3. Make sure the merged node still lands in the right column (it'll usually be a detail) and still counts toward `MAX_NODES` once.
+
+## Done means
+- Unit tests (new `tests/test_graph.py` or existing): "me" and "user" both linked to plans produce one "You" node with both links; duplicate edges collapse; an unrelated entity like "Priya" is untouched; a graph with neither still works.
+- A short `docs/decisions.md` entry (Tried / Learned / Changed) citing the checkpoint after committing. Mention that fixing it at the source (same voice for added notes, or a Cognee ontology with one Person "Me") is the cleaner follow-up.
+- Branch off the latest `origin/main` (e.g. `fix/graph-you`), commit, push, open a PR to `main`. Don't merge.
+
+Same constraints: check `entire status` before committing; fictional data only; the page is running on port 8000 and holds the memory, so no load/forget/prep against it; don't touch `.env`.
+</cross-session-message>
