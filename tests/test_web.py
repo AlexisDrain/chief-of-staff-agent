@@ -9,7 +9,7 @@ import httpx
 from starlette.testclient import TestClient
 
 from chief_of_staff import memory as real
-from chief_of_staff.day import Commitment, Passage, clashes, tidy
+from chief_of_staff.day import Commitment, InputProblem, Passage, clashes, tidy
 from chief_of_staff.web import create_app
 
 URL = "http://127.0.0.1"
@@ -39,8 +39,22 @@ class FakeMemory:
         ]
         return real.Prep(day, listed, clashes(listed), 0)
 
+    async def graph(self):
+        return {
+            "nodes": [
+                {"id": "t", "label": f"{TODAY} 15:00:00", "type": "Timestamp", "properties": {}},
+                {"id": "c", "label": "call", "type": "Entity", "properties": {}},
+            ],
+            "edges": [{"source": "c", "target": "t", "label": "held_at"}],
+        }
+
     async def draft(self, prep):
         return real.Draft("Kim", "Could we move it?", [])
+
+    async def forget_one(self, item):
+        if item != "known":
+            raise InputProblem("That is not in memory any more.")
+        self.corrections.clear()
 
     async def correct(self, text):
         self.corrections.append(tidy(text, "Your correction", self.MAX_CORRECTION))
@@ -96,6 +110,22 @@ class PageTest(unittest.TestCase):
             answer = self.post("/api/corrections", {"text": chosen}).json()
             self.assertEqual((answer["day"]["date"], answer["choices"]), ("2026-12-25", []))
             self.assertEqual(self.memory.corrections, [chosen])
+
+    def test_forgetting_one_thing_needs_a_known_item_and_a_new_prep(self):
+        self.post("/api/corrections", {"text": "Choir is at 3pm"})
+        self.post("/api/prep", {"day": TODAY})
+        for item in (None, "", "other", "x" * 61):
+            self.assertEqual(self.post("/api/forget", {"item": item}).status_code, 400)
+        self.assertEqual(len(self.memory.corrections), 1)
+        self.assertEqual(self.post("/api/forget", {"item": "known"}).status_code, 200)
+        self.assertEqual(self.memory.corrections, [])
+        self.assertEqual(self.post("/api/draft", {"day": TODAY}).status_code, 409)
+
+    def test_graph_is_given_for_one_day_and_a_bad_day_is_refused(self):
+        found = self.client.get("/api/graph?day=today").json()
+        self.assertEqual([n["label"] for n in found["nodes"]], [f"{TODAY} 15:00:00", "call"])
+        self.assertEqual(self.client.get("/api/graph").status_code, 400)
+        self.assertEqual(self.client.get("/api/graph?day=someday").status_code, 400)
 
     def test_calendar_file_is_the_day_on_the_page(self):
         self.assertEqual(self.client.get(f"/calendar.ics?day={TODAY}").status_code, 409)

@@ -15,6 +15,7 @@ from pydantic import BaseModel
 
 from chief_of_staff.day import (
     Commitment,
+    InputProblem,
     Passage,
     check,
     clashes,
@@ -37,6 +38,8 @@ from cognee.infrastructure.databases.exceptions import DatabaseNotCreatedError  
 from cognee.infrastructure.files.utils.open_data_file import open_data_file  # noqa: E402
 from cognee.infrastructure.llm.config import get_llm_config  # noqa: E402
 from cognee.infrastructure.llm.LLMGateway import LLMGateway  # noqa: E402
+from cognee.modules.graph.methods import get_formatted_graph_data  # noqa: E402
+from cognee.modules.users.methods import get_default_user  # noqa: E402
 from cognee.tasks.ingestion.data_item import DataItem  # noqa: E402
 
 PREP_PROMPT = """You read one person's memory: notes, chats and what they told you.
@@ -186,6 +189,15 @@ async def forget_corrections() -> int:
     return len(items)
 
 
+async def forget_one(item_id: str) -> None:
+    """Remove one thing the user told us. The sources can't be removed this way."""
+    for item in await _items():
+        if str(item.id) == item_id and _domain(item) == "correction":
+            await cognee.forget(data_id=item.id, dataset=DATASET)
+            return
+    raise InputProblem("That is not in memory any more.")
+
+
 async def warm_up() -> None:
     """Open the memory once without asking the model, so the first real question is faster."""
     if await _items():
@@ -251,11 +263,18 @@ async def stored() -> list[Passage]:
             title = f"Added {item.created_at:%A %Y-%m-%d}"
             found = split_passages(source, _domain(item), file.read(), title)
             for passage in found:
-                passage.about = _about(item)
+                passage.about, passage.item = _about(item), str(item.id)
             passages += found
     if not passages:
         raise MemoryProblem("Memory is empty. Run the load command first.")
     return passages
+
+
+async def graph() -> dict:
+    """Everything Cognee linked together, as nodes and edges. No model."""
+    for dataset in await _datasets():
+        return await get_formatted_graph_data(dataset.id, await get_default_user())
+    return {"nodes": [], "edges": []}
 
 
 def _quick_answers():
@@ -298,14 +317,17 @@ async def _remember(text: str, label: str, *node_set: str) -> None:
 
 async def _items() -> list:
     """The items Cognee has stored for us, newest first."""
+    for dataset in await _datasets():
+        return list(await cognee.datasets.list_data(dataset.id))
+    return []
+
+
+async def _datasets() -> list:
+    """Our dataset, or nothing before the first load."""
     try:
-        datasets = await cognee.datasets.list_datasets()
+        return [d for d in await cognee.datasets.list_datasets() if d.name == DATASET]
     except DatabaseNotCreatedError:  # nothing has ever been remembered here
         return []
-    for dataset in datasets:
-        if dataset.name == DATASET:
-            return list(await cognee.datasets.list_data(dataset.id))
-    return []
 
 
 def _domain(item) -> str:

@@ -31,10 +31,11 @@ The sample data is set in the week of Tuesday 2026-12-15.
 4. Stop the page with Ctrl+C and start it again. Only the stored memory is left.
 5. Prep Thursday again. Now the pickup clashes with the 3pm investor call. The page shows both
    sources, your correction and a message to copy. Nothing is ever sent.
+   **How your memory connects this day** shows the same clash in Cognee's graph, in red.
    Choose **Show source** on any other card to see the stored words behind it.
 
 To rehearse again, stop the page and run `uv run python -m chief_of_staff forget`. It removes
-everything you added and keeps the two sources.
+everything you added and keeps the two sources. On the page, **Forget** removes one thing you added.
 
 You can also add something new, such as "Pick up my child at 10 pm tomorrow". It is saved with its
 date, and the page shows that day right away. "Next Monday" works when it can only mean one day.
@@ -103,6 +104,10 @@ everything, so let your app ask you before it uses that one.
 4. If there is one, a second `recall` writes a message. Code checks the time it suggests against the
    rest of the day.
 
+The graph card reads Cognee's graph directly, without a model: the times of the day, what Cognee linked
+to them, and what those are linked to. Cognee can't link "always 3pm on Thursdays" to a date. When the
+clash depends on such a time, the page adds that one link itself and draws it dashed.
+
 Something you add gets its part of life (work, family or other) once, when it is saved: one short
 model call chooses it, and it is stored with the note. A commitment from a source file takes that
 file's part of life; one backed only by added notes takes the stored one, so its color stays the same
@@ -116,7 +121,8 @@ The tests need no key or network: `uv run python -m unittest discover -s tests`
 ## Known weak points
 
 - An event without a known end counts only as its starting moment. A pickup at 2:50pm would not
-  clash with a call at 3:00pm, and travel time is not considered.
+  clash with a call at 3:00pm. The app warns when less than 30 minutes lie between two events, but it
+  doesn't know how long any way takes.
 - The model still decides what counts as a commitment and on which day it falls. Code checks the
   words and the times, but it can't notice a commitment that the model missed.
 - Times written as words, such as "half past three", can't be confirmed and count as unknown.
@@ -132,6 +138,29 @@ The tests need no key or network: `uv run python -m unittest discover -s tests`
 - With an Opus model, a prep took 7 to 11 seconds on the page, a draft 3 to 5 more, and
   saving a correction 7 to 26.
 - The page has no sign-in, so it only answers on this computer.
+
+- The graph shows what Cognee's model extracted, so names can differ from the agenda. The red links are
+  matched by words the two have in common.
+- On Windows, keep this folder's path short. With a very long one, Cognee's database can't write its
+  files and `load` fails.
+
+## Security
+
+- The page answers only on this computer, refuses other host names and other websites' requests, and
+  limits the size of everything sent to it.
+- Everything from memory or a model is shown as plain text, never as HTML, and the browser is told to run
+  only the page's own script.
+- The app can't send messages. It only shows a draft. Errors on the page never include settings or keys.
+- The key is only in `.env`, which git ignores. Your notes go to the model provider you choose, and
+  Cognee's telemetry is off.
+
+We scanned the code and the locked packages with [Snyk](https://snyk.io/) on 2026-12-15:
+
+- **Our code: one warning**, a possible script injection in `page/app.js`, where the page asks which day
+  you mean. We checked it: that line adds a button and a space as plain text.
+- **Packages: 17 known issues** (2 critical, 5 high, 9 medium, 1 low). All are in packages that Cognee, our
+  only direct dependency, brings in. Both critical ones are in `orjson`, and Snyk listed no fixed version.
+  `gunicorn` has one, but Cognee 1.6.13 needs an older version.
 
 Choices we made and why are in [docs/decisions.md](docs/decisions.md). The idea is described in
 [docs/chief-of-staff-one-pager.md](docs/chief-of-staff-one-pager.md).

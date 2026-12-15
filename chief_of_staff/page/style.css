@@ -103,19 +103,35 @@ button.card:hover .toggle{text-decoration-thickness:2px}
 .passage{background:color-mix(in srgb,var(--c,#556270) 16%,var(--card))}
 .passage.correction{background:var(--card);border:1px solid var(--ink)}
 
+/* Cognee's graph for the day: three columns of boxes, with the links drawn behind them. */
+#graph{position:relative;display:grid;grid-template-columns:minmax(0,.8fr) minmax(0,1.25fr) minmax(0,1fr);gap:clamp(18px,7%,72px);margin-top:14px}
+#graph svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible;pointer-events:none}
+#graph path{fill:none;stroke:var(--soft);stroke-width:1.5;opacity:.55}
+#graph path.clashing{stroke:var(--clash);stroke-width:3;opacity:1}
+#graph path.ours{stroke-dasharray:7 6}
+.column{position:relative;display:flex;flex-direction:column;justify-content:space-around;gap:10px}
+button.node{min-height:36px;padding:5px 10px;border:2px solid var(--t,var(--soft));border-radius:10px;background:var(--card);font-size:14px;font-weight:400;line-height:1.25;text-align:left;overflow-wrap:anywhere}
+button.node.clashing{border-color:var(--clash);background:var(--clashbg);font-weight:650}
+button.node[aria-pressed=true]{background:var(--tint);font-weight:650}
+.choosing .node:not(.near),.choosing path:not(.near){opacity:.25!important}
+.choosing path.near{opacity:1}
+#links:not(:empty){margin-top:14px;padding-top:12px;border-top:1px solid var(--line);font-size:15px}
+@media(max-width:599px){#graph{gap:16px}button.node{padding:5px 7px;font-size:13px}}
+
 #correctForm label{display:block;margin:4px 0 8px;color:var(--soft)}
 textarea{display:block;width:100%;margin-bottom:10px;padding:10px 12px;background:var(--ground);border:1px solid var(--soft);border-radius:10px;resize:vertical}
 #corrections li{padding:8px 0;border-top:1px solid var(--line);overflow-wrap:anywhere}
 #corrections li:first-child{border-top:0}
+#corrections .forget{min-height:32px;margin-top:6px;padding:3px 12px;font-size:13px;font-weight:400}
 
 @media(min-width:600px){:root{--pad:22px}main{padding:22px 24px 44px}}
 
 /* Desktop: the calendar stays open beside the day. */
 @media(min-width:900px){
-main{max-width:1240px;display:grid;grid-template-columns:348px minmax(0,1fr);grid-template-rows:auto auto auto auto 1fr;column-gap:24px}
+main{max-width:1240px;display:grid;grid-template-columns:348px minmax(0,1fr);grid-template-rows:auto auto auto auto auto 1fr;column-gap:24px}
 main>*{grid-column:2}
 header{grid-column:1/-1}
-#picker{position:sticky;top:22px;left:auto;grid-column:1;grid-row:2/6;align-self:start;width:auto;margin-top:14px;transform:none;box-shadow:none}
+#picker{position:sticky;top:22px;left:auto;grid-column:1;grid-row:2/7;align-self:start;width:auto;margin-top:14px;transform:none;box-shadow:none}
 #dateText::after{content:none}
 #prep{width:auto;min-width:300px}
 .slot{grid-template-columns:96px minmax(0,1fr)}

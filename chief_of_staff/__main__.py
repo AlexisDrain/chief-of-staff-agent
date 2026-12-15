@@ -6,7 +6,7 @@ import sys
 import time
 from datetime import date
 
-from chief_of_staff.day import Commitment, InputProblem, resolve_day
+from chief_of_staff.day import Commitment, InputProblem, resolve_day, tight
 
 
 def parse() -> argparse.Namespace:
@@ -61,6 +61,8 @@ async def show_prep(memory, day: date) -> None:
             print(f"Not confirmed by stored words: {commitment.unconfirmed} for {commitment.what}.\n")
     if prep.unsupported:
         print(f"Left out {prep.unsupported} item(s) that no stored words back up.\n")
+    for first, second, minutes in tight(prep.commitments):
+        print(f"Only {minutes} minutes between {first.what} and {second.what}.\n")
     if not prep.clashes:
         print("No clash found between the times I know.")
         return
