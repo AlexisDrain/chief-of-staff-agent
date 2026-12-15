@@ -37,8 +37,10 @@ To rehearse again, stop the page and run `uv run python -m chief_of_staff forget
 everything you added and keeps the two sources.
 
 You can also add something new, such as "Pick up my child at 10 pm tomorrow". It is saved with its
-date, and the page shows that day right away. Say which day you mean: without one, it can't be put
-on an agenda.
+date, and the page shows that day right away. "Next Monday" works when it can only mean one day.
+When it could mean two, such as "next Friday" on a Tuesday (this week's or next week's), the page
+asks which one before saving. Say which day you mean: without one, the page says it will not appear
+on any agenda.
 
 The same steps work without the page:
 
@@ -113,6 +115,8 @@ The tests need no key or network: `uv run python -m unittest discover -s tests`
 - The model still decides what counts as a commitment and on which day it falls. Code checks the
   words and the times, but it can't notice a commitment that the model missed.
 - Times written as words, such as "half past three", can't be confirmed and count as unknown.
+- Only plain day words are understood: today, tomorrow, a weekday, "next" with a weekday, or a date
+  like 2026-12-31. "Last Friday", "in two weeks" or "the 18th" are saved without a day.
 - Only the first clash of a day gets a draft.
 - The dots in the calendar and the list shown before a prep come from stored messages and note lines
   that name a day. They are a quick look without a model, so a remark counts as much as a promise,

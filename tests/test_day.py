@@ -10,6 +10,7 @@ from chief_of_staff.day import (
     InputProblem,
     check,
     clashes,
+    day_choices,
     find_day,
     mentions,
     resolve_day,
@@ -139,6 +140,10 @@ class ReadingTest(unittest.TestCase):
             ("School pickup is always 3pm on Thursdays", THURSDAY, False),
             ("Gym every Thursday", THURSDAY, False),
             ("Dentist next Friday", None, False),
+            ("Dentist next Monday at 3pm", date(2026, 12, 21), True),
+            ("Dentist last Monday", None, False),
+            ("Dentist Monday", date(2026, 12, 21), True),
+            ("Dentist next Friday (Friday 2026-12-25)", date(2026, 12, 25), False),
             ("Buy milk", None, False),
             ("Dentist on 2026-02-31", None, False),
         ]:
@@ -146,6 +151,24 @@ class ReadingTest(unittest.TestCase):
                 self.assertEqual(find_day(text, TUESDAY)[0], day)
                 expected = f"{text} ({day:%A} {day})" if dated else text
                 self.assertEqual(with_date(text, TUESDAY), expected)
+
+    def test_next_weekday_asks_only_when_people_mean_different_days(self):
+        friday = [date(2026, 12, 18), date(2026, 12, 25)]
+        for text, today, choices in [
+            ("Dentist next Friday", TUESDAY, friday),
+            ("Dentist next Sunday", TUESDAY, [date(2026, 12, 20), date(2026, 12, 27)]),
+            ("Dentist next Monday", TUESDAY, []),  # both readings give 2026-12-21
+            ("Dentist next Tuesday", TUESDAY, []),  # a week from today either way
+            ("Dentist next Friday (Friday 2026-12-25)", TUESDAY, []),
+            ("Dentist next Friday tomorrow", TUESDAY, []),
+            ("Dentist last Friday", TUESDAY, []),
+            ("Dentist Friday", TUESDAY, []),
+            ("Dentist next Friday", date(2026, 12, 19), []),  # Saturday: Friday 2026-12-25
+        ]:
+            with self.subTest(text=text, today=today):
+                self.assertEqual(day_choices(text, today), choices)
+                if not choices and "next" in text and "(" not in text and "last" not in text:
+                    self.assertIsNotNone(find_day(text, today)[0])
 
     def test_times_in_text(self):
         for text, expected in [

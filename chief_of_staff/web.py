@@ -20,7 +20,15 @@ from starlette.responses import FileResponse, JSONResponse, Response
 from starlette.routing import Route
 
 from chief_of_staff.calendar_file import calendar
-from chief_of_staff.day import Commitment, InputProblem, find_day, mentions, resolve_day, tidy
+from chief_of_staff.day import (
+    Commitment,
+    InputProblem,
+    day_choices,
+    find_day,
+    mentions,
+    resolve_day,
+    tidy,
+)
 
 HOST = "127.0.0.1"
 PAGE = Path(__file__).resolve().parent / "page"
@@ -116,12 +124,19 @@ def create_app(memory) -> Starlette:
             raise BadRequest("Prepare the day first. A draft needs a clash.", 409)
         return asdict(await memory.draft(latest))
 
+    def named(day: date) -> dict:
+        return {"date": day.isoformat(), "name": f"{day:%A}"}
+
     async def save_correction(data: dict) -> dict:
         nonlocal latest
+        text = tidy(data.get("text"), "Your text", memory.MAX_CORRECTION)
+        if choices := day_choices(text, date.today()):
+            # "Next Friday" can mean two days. Nothing is saved until the user picks one.
+            return {"remembered": None, "day": None, "choices": [named(d) for d in choices]}
         latest = None  # it may no longer be true
-        text = await memory.correct(data.get("text"))
+        text = await memory.correct(text)
         day, _ = find_day(text, date.today())
-        return {"remembered": text, "day": day and {"date": day.isoformat(), "name": f"{day:%A}"}}
+        return {"remembered": text, "day": day and named(day), "choices": []}
 
     async def read_start() -> dict:
         saved = await memory.stored()

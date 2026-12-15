@@ -335,29 +335,48 @@ $('prepForm').onsubmit = event => {
   event.preventDefault();
   if (shown) prep();
 };
-$('correctForm').onsubmit = async event => {
+$('correctForm').onsubmit = event => {
   event.preventDefault();
   const text = $('text').value.trim();
-  if (!text) return;
-  let day = null;
+  if (text) add(text);
+};
+// "Next Friday" can mean two days. The server saves nothing until the user picks one.
+function ask(text, choices) {
+  const box = $('correctStatus');
+  const when = c => new Date(`${c.date}T12:00Z`).toLocaleDateString('en-US', {timeZone: 'UTC', weekday: 'short', month: 'short', day: 'numeric'});
+  status(box, 'done', `Did you mean ${choices.map(when).join(' or ')}? `);
+  for (const c of choices) {
+    const button = el('button', '', when(c));
+    button.type = 'button';
+    button.onclick = () => add(`${text} (${c.name} ${c.date})`);
+    box.append(button, ' ');
+  }
+}
+async function add(text) {
+  let day = null, choices = [];
   const saved = await work($('correctStatus'), 'Adding it to memory. This takes about 10 seconds.', async () => {
     const answer = await call('/api/corrections', {text});
+    if (answer.choices.length) {
+      choices = answer.choices;
+      return '';
+    }
     day = answer.day;
     clashDays.clear();  // it may have changed any day
-    event.target.reset();
+    $('correctForm').reset();
     await showStart();
     // What is on the page was recalled before this was known.
     $('result').hidden = true;
     status($('prepStatus'), '', '');
     return day ? `Remembered: “${answer.remembered}”`
-      : 'Remembered, but I could not tell which day you mean. If it is for one day, add it again with a date like 2026-12-31.';
+      : 'Remembered, but I could not tell which day you mean, so it will not appear on any day. If it is for one day, add it again with a date like 2026-12-31.';
   });
+  if (saved && choices.length) ask(text, choices);
   if (!saved || !day) return;
   // Show the day it is about, so the new item or the change is visible right away.
   choose(day.date);
   $('prepForm').scrollIntoView({block: 'nearest'});
   prep();
-};
+}
 $('copy').onclick = async () => {
   try {
     await navigator.clipboard.writeText($('message').textContent);

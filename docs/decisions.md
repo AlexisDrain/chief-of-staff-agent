@@ -101,3 +101,16 @@ The entries below are from the coding coach. The first two still apply to this a
   Every recorded attempt is one more item, so more would go missing over time.
 - **Changed:** a stored attempt or topic note is also shown when the answer names its title.
   Feedback has no title to look for, so it can still be missing from the list.
+
+## Ask which day "next Friday" means instead of refusing it (2026-12-15)
+
+- **Tried:** every "next <weekday>" was refused, because people mean different days by it. The
+  note was saved without a date and never showed on any day.
+- **Learned:** people type it all the time ("Dentist next Monday at 3pm" was the first thing tried
+  on the page). It is only unclear for a day later in the current week: on a Tuesday, "next Monday"
+  is 2026-12-21 either way, but "next Friday" is 2026-12-18 or 2026-12-25.
+- **Changed:** code works out both readings (the coming one, and that day in next week, with weeks
+  starting on Monday). When they agree, the date is used. When they differ, nothing is saved: the
+  page asks "Did you mean Fri, Dec 18 or Fri, Dec 25?" and saves the note with the chosen date, and
+  the MCP tool names both dates. "Last <weekday>" is still refused.
+  Checkpoint `01M9XXAVBWHJ2DW9G8AJ5GG1TF`.

@@ -67,10 +67,37 @@ def resolve_day(text: str, today: date) -> date:
 
 
 STAMP = re.compile(r"\[[^\]]*\]")
+NEXT = re.compile(rf"\bnext\s+({'|'.join(WEEKDAYS)})\b")
+
+
+def next_weekday(weekday: str, today: date) -> list[date]:
+    """The days "next <weekday>" can mean: one when everyone agrees, two when people differ.
+
+    One reading is the first such day after today. The other is that day in next week, and a week
+    starts on Monday, as in Python's weekday(). On Tuesday 2026-12-15 both give Monday 2026-12-21,
+    but "next Friday" is 2026-12-18 to some people and 2026-12-25 to others.
+    """
+    wanted = WEEKDAYS.index(weekday)
+    coming = today + timedelta(days=(wanted - today.weekday() - 1) % 7 + 1)
+    next_week = today + timedelta(days=7 - today.weekday() + wanted)
+    return sorted({coming, next_week})
+
+
+def day_choices(text: str, today: date) -> list[date]:
+    """The two days a sentence could mean by "next <weekday>", or none when it is clear."""
+    words = text.lower()
+    if re.search(r"\b\d{4}-\d\d-\d\d\b|\b(today|tonight|tomorrow)\b", words):
+        return []  # find_day takes these first
+    found = NEXT.search(words)
+    days = next_weekday(found[1], today) if found else []
+    return days if len(days) == 2 else []
+
+
 def find_day(text: str, today: date) -> tuple[date | None, bool]:
     """The day a sentence is about, and whether it repeats every week.
 
-    Only words with one clear meaning count. "Next Friday" does not: people mean different days.
+    Only words with one clear meaning count. "Next Friday" counts only when both readings give the
+    same day (day_choices lists the two otherwise), and "last Friday" never does.
     """
     words = text.lower()
     if found := re.search(r"\b\d{4}-\d\d-\d\d\b", words):
@@ -81,8 +108,11 @@ def find_day(text: str, today: date) -> tuple[date | None, bool]:
     if found := re.search(r"\b(today|tonight|tomorrow)\b", words):
         return today + timedelta(days=found[0] == "tomorrow"), False
     found = re.search(rf"(\w+\s+)?\b({'|'.join(WEEKDAYS)})(s?)\b", words)
-    if not found or (found[1] or "").strip() in ("next", "last"):
+    if not found or (found[1] or "").strip() == "last":
         return None, False
+    if (found[1] or "").strip() == "next":
+        days = next_weekday(found[2], today)
+        return (days[0], False) if len(days) == 1 else (None, False)
     repeats = bool(found[3] or re.search(r"\b(every|each|always|weekly)\b", words))
     return resolve_day(found[2], today), repeats
 
