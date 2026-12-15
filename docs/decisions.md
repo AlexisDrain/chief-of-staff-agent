@@ -125,3 +125,4 @@ The entries below are from the coding coach. The first two still apply to this a
   fails), and it is stored next to "correction" in the note's node set. Prep uses it for commitments
   backed only by added notes; a source file's part of life still wins. The page and the MCP tool say
   "saved as family". Notes from other apps still fall back to the model's choice at prep.
+  Checkpoint `01M9XYBCQW0FW0AWAXKZF0HS6W`.
