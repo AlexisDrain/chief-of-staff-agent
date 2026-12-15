@@ -56,5 +56,44 @@ class DayGraphTest(unittest.TestCase):
         self.assertTrue(all({e["source"], e["target"]} <= kept for e in found["edges"]))
 
 
+
+class YouTest(unittest.TestCase):
+    def test_me_and_user_become_one_node_with_every_link(self):
+        call = "2026-12-17 15:00:00"
+        graph = {
+            "nodes": [
+                node(call, "Timestamp"),
+                node("investor call"),
+                node("school pickup", sets=("family",)),
+                node("Me", sets=("family",)),
+                node(" user ", sets=("correction",)),
+                node("priya"),
+            ],
+            "edges": [
+                edge("investor call", "scheduled_at", call),
+                edge("school pickup", "scheduled_at", call),
+                edge("Me", "attends", "investor call"),
+                edge(" user ", "attends", "investor call"),  # the same link twice
+                edge(" user ", "does", "school pickup"),
+                edge("Me", "is", " user "),  # would point to itself
+                edge("priya", "attends", "investor call"),
+            ],
+        }
+        found = day_graph(graph, THURSDAY)
+        you = [n for n in found["nodes"] if n["label"] == "You"]
+        self.assertEqual(len(you), 1)
+        self.assertEqual((you[0]["column"], sorted(you[0]["domains"])), ("detail", ["correction", "family"]))
+        links = sorted((e["source"], e["label"], e["target"]) for e in found["edges"] if you[0]["id"] in (e["source"], e["target"]))
+        self.assertEqual(links, [(you[0]["id"], "attends", "investor call"), (you[0]["id"], "does", "school pickup")])
+        self.assertIn("priya", [n["label"] for n in found["nodes"]])
+        self.assertFalse({"Me", " user "} & {n["label"] for n in found["nodes"]})
+
+    def test_a_graph_without_the_user_is_unchanged(self):
+        graph = {"nodes": [node("2026-12-17 15:00:00", "Timestamp"), node("meeting"), node("users guide")],
+                 "edges": [edge("meeting", "at", "2026-12-17 15:00:00"), edge("users guide", "about", "meeting")]}
+        found = day_graph(graph, THURSDAY)
+        self.assertEqual(sorted(n["label"] for n in found["nodes"]), ["2026-12-17 15:00:00", "meeting", "users guide"])
+
+
 if __name__ == "__main__":
     unittest.main()
