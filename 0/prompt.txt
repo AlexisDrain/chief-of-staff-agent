@@ -1,0 +1,31 @@
+Background (from the session that started this one):
+Hackathon project (Cognee memory + Entire checkpoints, Track 2 personal agent). "Chief of Staff" reads two fictional sources (work meeting notes, family chat) into Cognee memory and finds clashes between commitments in different parts of life, e.g. a Thursday 3pm investor call vs school pickup. Clash detection and date handling are deliberately plain code in `chief_of_staff/day.py`, not the model, for reliability. The user (one of two teammates; the other owns the repo AlexisDrain/chief-of-staff-agent and wrote this code) hit the "next Monday" problem while testing the page. This fix must be made in a session that Entire tracks, so the change has a checkpoint; this session runs inside the repo for that reason. The partner uses a branch + PR workflow. Submissions are due 4:30 PM PST today, so keep the change small and focused.
+
+Task:
+Fix how Chief of Staff handles relative dates like "next Monday" when the user adds something to memory.
+
+## The bug
+On the page, under "Add something", typing e.g. "Dentist next Monday at 3pm" shows: "Remembered, but I could not tell which day you mean. If it is for one day, add it again with a date like 2026-12-31." The note is saved without a date, so it never appears on any day's agenda.
+
+Cause: `find_day` in `chief_of_staff/day.py` deliberately returns `None` when a weekday follows "next" or "last" (docstring: "Next Friday does not [count]: people mean different days."). The message is in `chief_of_staff/page/app.js` around line 346. `with_date` uses `find_day` to stamp a date onto added text.
+
+## What to change
+1. **When the readings agree, resolve it.** "Next <weekday>" can mean (a) the coming <weekday>, or (b) <weekday> of next calendar week. If (a) and (b) are the same date, use it. Example: on Tuesday 2026-12-15, "next Monday" = 2026-12-21 under both readings. Decide and state in code which day starts the week (Monday, matching Python's `weekday()`).
+2. **When they differ, ask, don't fail.** Example: on Tuesday 2026-12-15, "next Friday" = 2026-12-18 or 2026-12-25. Return both candidates to the page, show "Did you mean Fri Dec 18 or Fri Dec 25?" with two buttons, and save the note with the chosen date (e.g. by re-sending the text with the ISO date added, which `with_date`/`find_day` already handle). Check how `chief_of_staff/web.py` and `app.js` handle the add flow and keep the API change small.
+3. **No silent undated save.** If no date can be found at all, the page must say plainly that the note will not appear on any day, as it does now; but for the ambiguous "next X" case, the question in step 2 replaces that.
+4. Leave "last <weekday>" rejected unless it's trivial to handle the same way.
+5. Also check the MCP add path in `chief_of_staff/mcp.py` behaves sensibly for "next X" (an ambiguous case can return a clear message naming both dates).
+
+## Done means
+- Unit tests in `tests/test_day.py` (and `tests/test_web.py` if the API changes) cover: "next Monday" on a Tuesday resolves; "next Friday" on a Tuesday returns two candidates; plain "Monday", "tomorrow" and ISO dates still work. Run `uv run python -m unittest discover -s tests` (no key or network needed) and all tests pass.
+- README's "Add something" text and "Known weak points" are updated if behaviour changes.
+- Add an entry to `docs/decisions.md` in the existing style (Tried / Learned / Changed): tried rejecting every "next <weekday>", learned users type it constantly and that it is only ambiguous for days later in the current week, changed to resolve when unambiguous and ask when not. After committing, find the checkpoint ID with `entire checkpoint list` and reference it in that entry (a second small commit is fine).
+- Work on a new branch off `main` (e.g. `fix/next-weekday`), commit, push to `origin`, and open a PR to `AlexisDrain/chief-of-staff-agent` with `gh pr create`. Do not merge it; the partner reviews.
+
+## Constraints
+- Before committing, if `entire status` shows Entire is not enabled in this repo, say so and stop rather than committing untracked agent work.
+- The repo and its Entire checkpoints are public: keep prompts and data free of real names, keys and personal details; all sample people are fictional.
+- A web server may be running from this folder (`uv run python -m chief_of_staff web` on port 8000) holding the memory; don't run `load`, `forget` or `prep` commands against memory, and don't delete `.chief_memory/`. Unit tests are enough to verify.
+- Don't touch `.env`.
+
+Shared notes folder for this group of sessions (outside the repo; read siblings' notes there, leave hand-over notes or large findings there instead of pasting them into messages): /Users/jadenguyen/Library/Application Support/Claude/side-session-notes/local_0f0004b7-1579-47cd-a609-d527d32f9a31
