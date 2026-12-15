@@ -6,7 +6,7 @@ those words, and whether two of them overlap. No model and no Cognee are needed.
 """
 
 import re
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import date, time, timedelta
 from itertools import combinations
 
@@ -109,20 +109,22 @@ def split_passages(source: str, domain: str, text: str, title: str = "") -> list
     return lines or ([Passage(source, domain, title, text.strip())] if text.strip() else [])
 
 
-def mentions(passages: list[Passage]) -> tuple[dict[str, list[str]], dict[int, list[str]]]:
-    """The stored sentences that name each date, and those about every Monday (0) to Sunday (6).
+def mentions(passages: list[Passage]) -> tuple[dict[str, list[Passage]], dict[int, list[Passage]]]:
+    """What is stored about each date, and about every Monday (0) to Sunday (6).
 
-    A quick look at how busy a day is, without a model. It can't tell a promise from a remark.
+    A chat message is kept whole. Notes give only the line that names the day. This is a quick look
+    without a model, so it can't tell a promise from a remark.
     """
     dated, weekly = {}, {}
     for passage in passages:
-        for sentence in filter(None, re.split(r"(?<=[.!?])\s+|\n+", passage.text)):
-            dates = set(re.findall(r"\b\d{4}-\d\d-\d\d\b", sentence))
+        for line in filter(None, map(str.strip, passage.text.splitlines())):
+            dates = set(re.findall(r"\b\d{4}-\d\d-\d\d\b", line))
+            about = replace(passage, text=line)
             for found in dates:
-                dated.setdefault(found, []).append(sentence)
-            day, repeats = find_day(sentence, date.today())
+                dated.setdefault(found, []).append(about)
+            day, repeats = find_day(line, date.today())
             if repeats and not dates:
-                weekly.setdefault(day.weekday(), []).append(sentence)
+                weekly.setdefault(day.weekday(), []).append(about)
     return dated, weekly
 
 

@@ -118,10 +118,11 @@ class CheckTest(unittest.TestCase):
 
 class ReadingTest(unittest.TestCase):
     def test_sentences_are_listed_under_the_days_they_name(self):
-        text = "Call on 2026-12-17 at 3pm. Deck by 2026-12-16 or 2026-12-17.\nGym every Monday. Hi!"
+        text = "Call on 2026-12-17 at 3pm. Bring notes.\nDeck by 2026-12-16 or 2026-12-17.\nGym every Monday."
         dated, weekly = mentions(split_passages("n", "work", text, "Added"))
         self.assertEqual([len(dated["2026-12-17"]), len(dated["2026-12-16"])], [2, 1])
-        self.assertEqual((len(dated), weekly), (2, {0: ["Gym every Monday."]}))
+        self.assertEqual(dated["2026-12-17"][0].text, "Call on 2026-12-17 at 3pm. Bring notes.")
+        self.assertEqual((len(dated), [p.text for p in weekly[0]]), (2, ["Gym every Monday."]))
 
     def test_sentence_from_another_app_is_kept_whole(self):
         text = "Dentist on Friday 2026-12-18 at 4:30pm.\nBring the form."

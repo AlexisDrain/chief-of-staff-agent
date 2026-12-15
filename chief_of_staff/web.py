@@ -128,8 +128,8 @@ def create_app(memory) -> Starlette:
         dated, weekly = mentions(saved)
         return {
             "today": date.today().isoformat(),
-            "dated": dated,
-            "weekly": weekly,
+            "dated": {day: [asdict(p) for p in found] for day, found in dated.items()},
+            "weekly": {day: [asdict(p) for p in found] for day, found in weekly.items()},
             "corrections": [asdict(p) for p in saved if p.domain == "correction"],
             "limit": memory.MAX_CORRECTION,
             "domains": list(dict.fromkeys(memory.SOURCES.values())),

@@ -92,12 +92,14 @@ function card(c, clashing) {
 // What is stored about one commitment, shown with the card it belongs to.
 function source(c) {
   const box = el('div', color(c.domain));
-  box.append(el('h3', '', c.what), el('p', 'note', 'From your memory'), ...c.passages.map(p => {
-    const item = el('div', p.domain === 'correction' ? 'passage correction' : 'passage ' + color(p.domain));
-    item.append(el('p', '', p.text), el('small', '', `${p.title} (${p.source})`));
-    return item;
-  }));
+  box.append(el('h3', '', c.what), el('p', 'note', 'From your memory'), ...c.passages.map(stored));
   return box;
+}
+
+function stored(p) {
+  const item = el('div', p.domain === 'correction' ? 'passage correction' : 'passage ' + color(p.domain));
+  item.append(el('p', '', p.text), el('small', '', `${p.title} (${p.source})`));
+  return item;
 }
 
 // Opens one row and closes the others. The card that was clicked stays where it is on screen.
@@ -171,11 +173,13 @@ function show(prep) {
     return line;
   }));
   $('result').hidden = false;
+  $('before-prep').hidden = true;
 }
 
 async function prep() {
   const day = shown;
   $('result').hidden = $('draft').hidden = true;
+  refresh();  // the stored messages stay up while recalling
   let clash = false;
   const ready = await work($('prepStatus'), `Recalling ${day.name} from memory. This takes about 10 seconds.`, async () => {
     const found = await call('/api/prep', {day: day.date});
@@ -236,7 +240,7 @@ function amount(date) {
 function peek(date) {
   const name = new Date(`${date}T12:00Z`).toLocaleDateString('en-US', {timeZone: 'UTC', weekday: 'long', month: 'short', day: 'numeric'});
   const found = notes(date), more = found.length - 3;
-  $('peek').replaceChildren(el('b', '', `${name}: ${amount(date)}`), ...found.slice(0, 3).map(text => el('p', '', text)),
+  $('peek').replaceChildren(el('b', '', `${name}: ${amount(date)}`), ...found.slice(0, 3).map(p => el('p', '', p.text)),
     ...(more > 0 ? [el('p', '', `and ${more} more`)] : []));
 }
 
@@ -264,8 +268,11 @@ function drawMonth(date) {
   }));
 }
 
-// Draws the calendar again when it is on screen: the day or what is known about it has changed.
+// Draws the day's messages and the calendar again: the day or what is known about it has changed.
 function refresh() {
+  const found = notes(shown.date);
+  $('notes').replaceChildren(...found.map(stored));
+  $('before-prep').hidden = !found.length || !$('result').hidden;
   if ($('picker').hidden) return;
   drawMonth(shown.date);
   peek(shown.date);
