@@ -3,12 +3,13 @@
 import asyncio
 import unittest
 from datetime import date, time, timedelta
+from unittest import mock
 
 import httpx
 from starlette.testclient import TestClient
 
 from chief_of_staff import memory as real
-from chief_of_staff.day import WEEKDAYS, Commitment, Passage, clashes, next_weekday, tidy
+from chief_of_staff.day import Commitment, Passage, clashes, tidy
 from chief_of_staff.web import create_app
 
 URL = "http://127.0.0.1"
@@ -78,18 +79,22 @@ class PageTest(unittest.TestCase):
         self.assertIsNone(self.post("/api/corrections", {"text": "Buy milk"}).json()["day"])
 
     def test_next_weekday_with_two_meanings_is_asked_not_saved(self):
-        today = date.today()
-        wanted = next(d for d in range(7) if len(next_weekday(WEEKDAYS[d], today)) == 2)
-        text = f"Dentist next {WEEKDAYS[wanted]} at 3pm"
-        answer = self.post("/api/corrections", {"text": text}).json()
-        days = next_weekday(WEEKDAYS[wanted], today)
-        self.assertEqual([c["date"] for c in answer["choices"]], [str(d) for d in days])
-        self.assertIsNone(answer["remembered"])
-        self.assertEqual(self.memory.corrections, [])
-        chosen = f"{text} ({days[1]:%A} {days[1]})"
-        answer = self.post("/api/corrections", {"text": chosen}).json()
-        self.assertEqual((answer["day"]["date"], answer["choices"]), (str(days[1]), []))
-        self.assertEqual(self.memory.corrections, [chosen])
+        class Tuesday(date):  # a fixed day: on a Sunday no "next" weekday has two meanings
+            @classmethod
+            def today(cls):
+                return date(2026, 12, 15)
+
+        with mock.patch("chief_of_staff.web.date", Tuesday):
+            text = "Dentist next Friday at 3pm"
+            answer = self.post("/api/corrections", {"text": text}).json()
+            days = [choice["date"] for choice in answer["choices"]]
+            self.assertEqual(days, ["2026-12-18", "2026-12-25"])
+            self.assertIsNone(answer["remembered"])
+            self.assertEqual(self.memory.corrections, [])
+            chosen = f"{text} (Friday 2026-12-25)"
+            answer = self.post("/api/corrections", {"text": chosen}).json()
+            self.assertEqual((answer["day"]["date"], answer["choices"]), ("2026-12-25", []))
+            self.assertEqual(self.memory.corrections, [chosen])
 
     def test_calendar_file_is_the_day_on_the_page(self):
         self.assertEqual(self.client.get(f"/calendar.ics?day={TODAY}").status_code, 409)
