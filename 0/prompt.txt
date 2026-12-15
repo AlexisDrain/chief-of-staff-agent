@@ -1,0 +1,29 @@
+Yes, push first
+
+---
+
+Yes, merge it
+
+---
+
+I think it would be more impressive if I can send the message to the MCP through a terminal
+
+---
+
+For the day, can you show me the messages before pressing "Prep Me for Xday"? Or is that too slow?
+
+---
+
+Yes, push it
+
+---
+
+Yes, merge it
+
+---
+
+Can you merge the pull request?
+
+---
+
+Yes, fix it
