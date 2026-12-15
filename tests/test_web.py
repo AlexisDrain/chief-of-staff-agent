@@ -77,6 +77,13 @@ class PageTest(unittest.TestCase):
         self.assertEqual(added["day"], {"date": tomorrow.isoformat(), "name": f"{tomorrow:%A}"})
         self.assertIsNone(self.post("/api/corrections", {"text": "Buy milk"}).json()["day"])
 
+    def test_calendar_file_is_the_day_on_the_page(self):
+        self.assertEqual(self.client.get(f"/calendar.ics?day={TODAY}").status_code, 409)
+        self.post("/api/prep", {"day": TODAY})
+        response = self.client.get(f"/calendar.ics?day={TODAY}")
+        self.assertIn("text/calendar", response.headers["content-type"])
+        self.assertIn("SUMMARY:Call", response.text)
+
     def test_draft_is_only_for_the_day_that_was_prepared(self):
         self.memory.corrections.append("x")
         self.post("/api/prep", {"day": TODAY})

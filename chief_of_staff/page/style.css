@@ -1,30 +1,36 @@
-:root{color-scheme:light;--ink:#16202b;--soft:#556270;--line:#d3dae1;--ground:#dfe5ea;--screen:#f7f9fa;--card:#fff;--clash:#b52a17;--clashbg:#fdeae6}
+/* Dark unless the switch in the header says otherwise. --keep is how much of a domain's color is
+   left in text, the rest is white, so that it can be read on a dark card. */
+:root{color-scheme:dark;--ink:#eef0fa;--soft:#a0a5c6;--line:#2d3252;--ground:#0e111e;--card:#181c31;--tint:#232844;--main:#a9b1ff;--onmain:#12152a;--clash:#ff9b8a;--clashbg:#3a1d24;--keep:45%;--pad:16px}
+:root[data-theme=light]{color-scheme:light;--ink:#16202b;--soft:#556270;--line:#d3dae1;--ground:#eaeef2;--card:#fff;--tint:#e9edf2;--main:#16202b;--onmain:#fff;--clash:#b52a17;--clashbg:#fdeae6;--keep:100%}
 *{box-sizing:border-box}
 body{margin:0;background:var(--ground);color:var(--ink);font:16px/1.45 "Segoe UI Variable Text","Segoe UI",system-ui,-apple-system,Roboto,sans-serif}
-main{max-width:430px;min-height:100vh;margin:0 auto;padding:18px 16px 40px;background:var(--screen)}
-h1,h2,h3,p,ul,ol,blockquote,fieldset{margin:0;padding:0}
+main{max-width:600px;margin:0 auto;padding:14px 12px 32px}
+h1,h2,h3,p,ul,ol,blockquote{margin:0;padding:0}
+header{display:flex;justify-content:space-between;align-items:center}
+#theme{min-height:36px;padding:4px 12px;font-size:14px;font-weight:400;border-color:var(--line)}
 h1{font-size:17px;font-weight:600;color:var(--soft)}
 h2{font-size:21px;line-height:1.2;font-weight:650;letter-spacing:-.01em;text-wrap:balance}
 h3{font-size:15px;margin-top:16px}
 ul,ol{list-style:none}
 small{display:block;font-size:13px;color:var(--soft)}
-section{margin-top:28px}
+.box{margin-top:14px;padding:var(--pad);background:var(--card);border:1px solid var(--line);border-radius:16px;overflow:hidden}
 button,textarea{font:inherit;color:inherit}
-button{min-height:44px;cursor:pointer;border:1px solid var(--ink);background:var(--card);border-radius:10px;padding:8px 16px;font-weight:600}
-button:hover{background:var(--ground)}
+button{min-height:44px;cursor:pointer;border:1px solid var(--line);background:var(--tint);border-radius:22px;padding:8px 18px;font-weight:600}
+button:hover{border-color:var(--soft)}
 button:disabled{opacity:.5;cursor:default}
-button.main{width:100%;min-height:52px;background:var(--ink);color:#fff;font-size:18px}
-button.main:hover:enabled{background:#2c3b4b}
-:focus-visible,#days input:focus-visible~b{outline:3px solid #6f9bea;outline-offset:2px}
+button.main{width:100%;min-height:52px;border-color:var(--main);border-radius:26px;background:var(--main);color:var(--onmain);font-size:18px}
+button.main:hover:enabled{background:color-mix(in srgb,var(--main) 85%,var(--card))}
+:focus-visible,#dateBox:focus-within{outline:3px solid #6f9bea;outline-offset:2px}
 
-fieldset{border:0;min-width:0}
-legend{padding:14px 0 6px;color:var(--soft)}
-#days{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;margin-bottom:12px}
-#days label{position:relative;display:grid;justify-items:center;padding:6px 0;font-size:13px;color:var(--soft);cursor:pointer}
-#days input{position:absolute;inset:0;opacity:0;margin:0;width:100%;height:100%;cursor:pointer}
-#days b{display:grid;place-items:center;width:40px;height:40px;border-radius:50%;font-size:18px;font-weight:600;color:var(--ink)}
-#days input:hover~b{background:var(--ground)}
-#days input:checked~b{background:var(--ink);color:#fff}
+/* The day: its name, its date below, and an arrow on each side. */
+#prepForm{margin:10px 0 22px;text-align:center}
+#date{display:flex;justify-content:space-between;align-items:center;margin-bottom:14px}
+#date h2{font-size:27px}
+.arrow{width:48px;height:48px;padding:0 0 4px;border-color:transparent;background:none;font-size:30px;font-weight:400;line-height:1}
+#dateBox{position:relative;display:inline-block;margin-top:2px;padding:4px 10px;border-radius:8px;color:var(--soft);cursor:pointer}
+#dateBox:hover{color:var(--ink)}
+#dateText::after{content:"▾";margin-left:8px}
+#pick{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
 
 .status:not(:empty){margin-top:10px;color:var(--soft);overflow-wrap:anywhere}
 .status.error:not(:empty){color:var(--clash)}
@@ -32,65 +38,66 @@ legend{padding:14px 0 6px;color:var(--soft)}
 @keyframes spin{to{transform:rotate(1turn)}}
 @media(prefers-reduced-motion:reduce){.status.busy::before{animation:none}}
 
-#clash{margin:20px -16px 0;padding:16px;background:var(--clashbg);border-block:2px solid var(--clash)}
+#clash{background:var(--clashbg);border-color:var(--clash)}
 #clash h2{color:var(--clash);margin-bottom:8px}
 #clashes p+p{margin-top:8px}
 #goToClash{margin-top:12px}
 #to{color:var(--soft);margin:4px 0 6px}
 blockquote{background:var(--card);border-radius:14px 14px 14px 3px;padding:12px 14px;margin-bottom:12px;white-space:pre-line;overflow-wrap:anywhere}
-.note{margin-left:10px;font-size:14px;color:var(--soft)}
+.note{margin-top:8px;font-size:14px;color:var(--soft)}
 .warn{margin-bottom:12px;font-weight:600}
 
 .title{display:flex;justify-content:space-between;align-items:center;gap:12px}
 #verdict{margin-top:4px}
+a{color:inherit;text-underline-offset:3px}
+#calendar{display:inline-block;padding:4px 0;font-size:15px}
 /* One color per part of life, all dark enough for white text. Red is kept for clashes. */
 .c0{--c:#2b5fc7}.c1{--c:#1b7a52}.c2{--c:#7a3fb0}.c3{--c:#955400}.c4{--c:#0b7083}.c5{--c:#b02a70}.c-other{--c:#556270}
+:is(.c0,.c1,.c2,.c3,.c4,.c5,.c-other){--t:color-mix(in srgb,var(--c) var(--keep),white)}
 #legend{display:flex;flex-wrap:wrap;gap:4px 18px;margin:10px 0 6px}
 #legend li{display:flex;align-items:center;gap:7px;font-size:15px}
 #legend li::before{content:"";width:13px;height:13px;border-radius:4px;background:var(--c)}
 #timeline li{padding:5px 0}
-#timeline li.open{margin:6px -16px;padding:12px 16px 16px;background:var(--tint)}
-#timeline li{--tint:#e4e9ee}
-#timeline li.clashing{--tint:var(--clashbg);margin:6px -16px;padding:12px 16px;background:var(--tint);scroll-margin-top:12px}
+#timeline li.open{margin:6px calc(-1*var(--pad));padding:12px var(--pad) 16px;background:var(--tint)}
+#timeline li.clashing{--tint:var(--clashbg);margin:6px calc(-1*var(--pad));padding:12px var(--pad);background:var(--tint);scroll-margin-top:12px}
 .slot{display:grid;grid-template-columns:78px minmax(0,1fr)}
 .time{justify-self:start;align-self:start;margin-top:8px;font-size:14px;font-weight:650;white-space:nowrap;font-variant-numeric:tabular-nums}
 li.clashing .time{color:var(--clash)}
 .cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px}
 button.card{display:block;width:100%;height:100%;text-align:left;font-weight:400;border-radius:10px;padding:8px 11px;font-size:15px;line-height:1.3;overflow-wrap:anywhere;border:2px solid var(--c);background:var(--c);color:#fff}
 /* A task is outlined: something to finish, not a place to be. */
-button.card.task,button.card.unknown{background:var(--card);color:var(--c)}
+button.card.task,button.card.unknown{background:var(--card);color:var(--t);border-color:var(--t)}
 button.card.unknown{border-style:dashed}
 .card b{font-weight:650}
 .card small{margin-top:2px;color:inherit}
 .card .toggle{margin-top:6px;text-decoration:underline;text-underline-offset:3px}
 button.card:hover .toggle{text-decoration-thickness:2px}
 .panel{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:16px 28px;padding-top:14px}
-.panel h3{margin:0;color:var(--c)}
+.panel h3{margin:0;color:var(--t,inherit)}
 .panel .note{margin:0 0 8px}
-#notices li{margin-top:10px;padding:10px 12px;background:var(--card);border:1px solid var(--line);border-radius:10px;font-size:15px}
+#notices li{margin-top:10px;padding:10px 12px;background:var(--ground);border:1px solid var(--line);border-radius:10px;font-size:15px}
 
 .passage{margin:0 0 10px;padding:8px 12px;border-radius:10px;font-size:15px;overflow-wrap:anywhere}
 .passage p{white-space:pre-line}
 .passage small{margin-top:3px}
-.passage{background:color-mix(in srgb,var(--c,#556270) 11%,white)}
+.passage{background:color-mix(in srgb,var(--c,#556270) 16%,var(--card))}
 .passage.correction{background:var(--card);border:1px solid var(--ink)}
 
 #correctForm label{display:block;margin:4px 0 8px;color:var(--soft)}
-textarea{display:block;width:100%;margin-bottom:10px;padding:10px 12px;background:var(--card);border:1px solid var(--soft);border-radius:10px;resize:vertical}
+textarea{display:block;width:100%;margin-bottom:10px;padding:10px 12px;background:var(--ground);border:1px solid var(--soft);border-radius:10px;resize:vertical}
 #corrections li{padding:8px 0;border-top:1px solid var(--line);overflow-wrap:anywhere}
 #corrections li:first-child{border-top:0}
 
-/* Between phone and desktop: the phone layout as a sheet with a little more room. */
-@media(min-width:600px){body{padding:24px}main{max-width:560px;min-height:0;padding:24px 28px 36px;border-radius:24px;box-shadow:0 12px 40px #16202b2e}#clash,#timeline li.open,#timeline li.clashing{margin-inline:-28px;padding-inline:28px}}
+@media(min-width:600px){:root{--pad:22px}main{padding:22px 24px 44px}}
 
 /* Desktop: the same page with time running left to right. */
 @media(min-width:960px){
-main{max-width:1240px;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);column-gap:56px;align-items:start;padding:28px 40px 44px}
-header,#result{grid-column:1/-1}
-#ask,#correct{grid-row:2;margin-top:0}
-#correct{padding-top:14px}
+main{max-width:1240px}
+#prep{width:auto;min-width:300px}
+/* What you can add, beside what you added before. */
+.halves{display:grid;grid-template-columns:repeat(auto-fit,minmax(380px,1fr));gap:0 44px}
+#told h3{margin-top:4px}
 #correctForm button.main{width:auto;min-height:44px;font-size:16px}
-#clash{margin-inline:-40px;padding-inline:40px}
 #goToClash{display:none}
 /* Row one holds the times and cards. The open one runs down into its sources in row two. */
 #timeline{display:grid;grid-template-columns:repeat(var(--rows),minmax(136px,1fr));margin-top:14px;overflow-x:auto}

@@ -1,4 +1,4 @@
-"""Command line for Chief of Staff: python -m chief_of_staff load | prep | add | correct | forget | web."""
+"""Command line for Chief of Staff: python -m chief_of_staff load | prep | add | correct | forget | web | mcp."""
 
 import argparse
 import asyncio
@@ -22,6 +22,8 @@ def parse() -> argparse.Namespace:
     commands.add_parser("forget", help="remove everything you told it, for example to rehearse")
     web = commands.add_parser("web", help="open the page in a browser on this computer")
     web.add_argument("--port", type=int, default=8000)
+    mcp = commands.add_parser("mcp", help="let an AI app use the running page (MCP)")
+    mcp.add_argument("--port", type=int, default=8000, help="the port of the running page")
     return parser.parse_args()
 
 
@@ -97,6 +99,11 @@ async def run(args: argparse.Namespace) -> None:
 def main() -> int:
     sys.stdout.reconfigure(encoding="utf-8")
     args = parse()
+    if args.command == "mcp":  # talks to the page, so it opens no memory of its own
+        from chief_of_staff.mcp import serve
+
+        serve(args.port)
+        return 0
     try:
         asyncio.run(run(args))
     except KeyboardInterrupt:  # Ctrl+C is how the page is stopped

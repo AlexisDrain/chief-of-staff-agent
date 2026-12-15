@@ -10,28 +10,31 @@
 </head>
 <body>
 <main>
-  <header><h1>Chief of Staff</h1></header>
+  <header><h1>Chief of Staff</h1><button type="button" id="theme"></button></header>
 
-  <div id="ask">
   <form id="prepForm">
-    <fieldset>
-      <legend>Which day?</legend>
-      <div id="days"></div>
-    </fieldset>
+    <div id="date">
+      <button type="button" class="arrow" id="before" aria-label="The day before">‹</button>
+      <div>
+        <h2 id="dayName" aria-live="polite"></h2>
+        <label id="dateBox"><span id="dateText"></span><input type="date" id="pick" aria-label="Choose a date" required></label>
+      </div>
+      <button type="button" class="arrow" id="after" aria-label="The day after">›</button>
+    </div>
     <button class="main" type="submit" id="prep">Prep me</button>
+    <p class="status" id="prepStatus" role="status"></p>
   </form>
-  <p class="status" id="prepStatus" role="status"></p>
-  </div>
 
   <div id="result" hidden>
-    <section id="clash" aria-labelledby="clashTitle">
+    <section class="box" id="clash" aria-labelledby="clashTitle">
       <h2 id="clashTitle">You can't be in both places</h2>
       <div id="clashes"></div>
       <button type="button" id="goToClash">Show the sources and a message</button>
     </section>
 
-    <section aria-labelledby="dayTitle">
-      <div class="title"><h2 id="dayTitle"></h2><button type="button" id="addHere">+ Add</button></div>
+    <section class="box" aria-labelledby="dayTitle">
+      <div class="title"><h2 id="dayTitle">Agenda</h2><button type="button" id="addHere">+ Add</button></div>
+      <a id="calendar" download>Save this day to my calendar</a>
       <p id="verdict"></p>
       <ul id="legend" aria-hidden="true"></ul>
       <ol id="timeline"></ol>
@@ -47,20 +50,23 @@
         <blockquote id="message"></blockquote>
         <p class="warn" id="draftWarning" hidden></p>
         <button type="button" id="copy">Copy message</button>
-        <span class="note">Nothing is sent from here.</span>
+        <button type="button" id="share" hidden>Share…</button>
+        <p class="note">Nothing is sent until you send it.</p>
       </div>
     </div>
   </div>
 
-  <section id="correct" aria-labelledby="correctTitle">
+  <section class="box" id="correct" aria-labelledby="correctTitle">
     <h2 id="correctTitle">Add something</h2>
+    <div class="halves">
     <form id="correctForm">
       <label for="text">Something new, or a correction to what I know. Say which day and time.</label>
       <textarea id="text" rows="2" required placeholder="Pick up my child at 10 pm tomorrow"></textarea>
       <button class="main" type="submit">Add to memory</button>
+      <p class="status" id="correctStatus" role="status"></p>
     </form>
-    <p class="status" id="correctStatus" role="status"></p>
     <div id="told" hidden><h3>What you told me</h3><ul id="corrections"></ul></div>
+    </div>
   </section>
 </main>
 </body>

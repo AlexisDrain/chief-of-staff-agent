@@ -48,6 +48,26 @@ uv run python -m chief_of_staff add "School pickup is always 3pm on Thursdays"
 uv run python -m chief_of_staff prep thursday
 ```
 
+## Use it from other apps
+
+- **Calendar:** after a prep, **Save this day to my calendar** downloads an `.ics` file, which most
+  calendar apps can import. Clashes, sources and unknown times are in the notes of each entry.
+- **Messages:** copy the suggested message, or use **Share** where the browser offers it and pick your
+  messaging app there. You send it yourself.
+- **AI apps:** any app that can start a local MCP server can prep a day, add to memory and get the
+  suggested message. Keep the page running and give the app this command (`--port` as for the page):
+
+```json
+{
+  "mcpServers": {
+    "chief-of-staff": {
+      "command": "uv",
+      "args": ["--directory", "/path/to/this/folder", "run", "python", "-m", "chief_of_staff", "mcp"]
+    }
+  }
+}
+```
+
 ## How it works
 
 1. `prep` asks Cognee's `recall` for the day's commitments. The model lists them with the exact

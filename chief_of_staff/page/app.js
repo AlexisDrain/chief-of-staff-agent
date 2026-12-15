@@ -1,7 +1,7 @@
 // Shows what the server recalled. All text is added with textContent, so it can't run as HTML.
 const $ = id => document.getElementById(id);
 const draftBox = $('draftBox');
-let working = false, domains = [], shown = null;  // shown: the day on the page, {date, name}
+let working = false, domains = [], today = '', shown = null;  // shown: the day on the page, {date, name}
 
 function el(tag, cls, text) {
   const e = document.createElement(tag);
@@ -33,7 +33,7 @@ async function call(path, body) {
 async function work(box, text, task) {
   if (working) return false;
   working = true;
-  const buttons = document.querySelectorAll('button:not(.card), #days input'), start = Date.now();
+  const buttons = document.querySelectorAll('button:not(.card, #theme), #pick'), start = Date.now();
   const seconds = () => `${Math.round((Date.now() - start) / 1000)} s`;
   buttons.forEach(b => b.disabled = true);
   // Screen readers skip the clock, or they would read every second aloud.
@@ -145,7 +145,6 @@ function legend(commitments) {
 function show(prep) {
   const {commitments, clashes} = prep;
   const unknown = commitments.filter(c => !c.start && c.kind === 'event');
-  $('dayTitle').textContent = `${shown.name}, ${shown.date}`;
   $('verdict').textContent = !commitments.length ? 'Nothing in memory for this day.'
     : clashes.length ? ''
     : 'No clash between the times I know' + (unknown.length ? `, but ${unknown.length} time${unknown.length > 1 ? 's are' : ' is'} missing.` : '.');
@@ -156,6 +155,8 @@ function show(prep) {
   $('timeline').replaceChildren(...rows);
   $('timeline').style.setProperty('--rows', rows.length);
   open(rows.find(row => row.contains(draftBox)));
+  $('calendar').hidden = !commitments.length;
+  $('calendar').href = `/calendar.ics?day=${shown.date}`;
   $('legend').replaceChildren(...legend(commitments));
   $('notices').replaceChildren(
     ...unknown.map(c => el('li', '', `I don't know the time of “${c.what}”, so I can't check it for clashes. If you know it, tell me under “Add something”.`)),
@@ -171,9 +172,9 @@ function show(prep) {
   $('result').hidden = false;
 }
 
-async function prep(day) {
+async function prep() {
+  const day = shown;
   $('result').hidden = $('draft').hidden = true;
-  shown = day;
   let clash = false;
   const ready = await work($('prepStatus'), `Recalling ${day.name} from memory. This takes about 10 seconds.`, async () => {
     const found = await call('/api/prep', {day: day.date});
@@ -197,14 +198,7 @@ async function prep(day) {
 async function showStart() {
   const start = await call('/api/start');
   domains = start.domains;
-  if (!$('days').children.length) $('days').append(...start.days.map((day, i) => {
-    const label = el('label'), input = el('input');
-    Object.assign(input, {type: 'radio', name: 'day', value: day.date, checked: i === 1});
-    input.day = day;
-    label.append(input, el('span', '', day.name.slice(0, 3)), el('b', '', String(+day.date.slice(8))));
-    input.setAttribute('aria-label', `${day.name} ${day.date}`);
-    return label;
-  }));
+  today = start.today;
   $('text').maxLength = start.limit;
   $('corrections').replaceChildren(...start.corrections.map(c => {
     const item = el('li', '', c.text);
@@ -212,11 +206,27 @@ async function showStart() {
     return item;
   }));
   $('told').hidden = !start.corrections.length;
-  label();
+  if (!shown) choose(later(today, 1));
 }
 
-function label() {
-  $('prep').textContent = `Prep me for ${document.querySelector('#days input:checked').day.name}`;
+// A date such as 2026-12-31, some days later. Noon keeps clock changes from moving the day.
+function later(date, days) {
+  const day = new Date(`${date}T12:00Z`);
+  day.setUTCDate(day.getUTCDate() + days);
+  return day.toISOString().slice(0, 10);
+}
+
+// Goes to a day. What was recalled for another day leaves the page.
+function choose(date) {
+  const say = parts => new Date(`${date}T12:00Z`).toLocaleDateString('en-US', {timeZone: 'UTC', ...parts});
+  const near = {[today]: ' · Today', [later(today, 1)]: ' · Tomorrow'}[date] || '';
+  shown = {date, name: say({weekday: 'long'})};
+  $('pick').value = date;
+  $('dayName').textContent = shown.name;
+  $('dateText').textContent = say({month: 'short', day: 'numeric', year: 'numeric'}) + near;
+  $('prep').textContent = `Prep me for ${shown.name}`;
+  $('result').hidden = true;
+  status($('prepStatus'), '', '');
 }
 
 $('goToClash').onclick = () => {
@@ -230,11 +240,13 @@ $('addHere').onclick = () => {
   $('correct').scrollIntoView({block: 'nearest'});
   $('text').focus({preventScroll: true});
 };
-$('days').onchange = label;
+$('before').onclick = () => choose(later(shown.date, -1));
+$('after').onclick = () => choose(later(shown.date, 1));
+$('pick').onchange = () => choose($('pick').value || shown.date);
+$('pick').onclick = () => $('pick').showPicker?.();
 $('prepForm').onsubmit = event => {
   event.preventDefault();
-  const chosen = document.querySelector('#days input:checked');
-  if (chosen) prep(chosen.day);
+  if (shown) prep();
 };
 $('correctForm').onsubmit = async event => {
   event.preventDefault();
@@ -254,10 +266,9 @@ $('correctForm').onsubmit = async event => {
   });
   if (!saved || !day) return;
   // Show the day it is about, so the new item or the change is visible right away.
-  const radio = [...document.querySelectorAll('#days input')].find(input => input.value === day.date);
-  if (radio) { radio.checked = true; label(); }
-  $('ask').scrollIntoView({block: 'nearest'});
-  prep(day);
+  choose(day.date);
+  $('prepForm').scrollIntoView({block: 'nearest'});
+  prep();
 };
 $('copy').onclick = async () => {
   try {
@@ -268,4 +279,17 @@ $('copy').onclick = async () => {
     getSelection().selectAllChildren($('message'));  // ready for Ctrl+C
   }
 };
+function theme(name) {
+  document.documentElement.dataset.theme = name;
+  $('theme').textContent = name === 'light' ? 'Dark mode' : 'Light mode';  // what a click gives
+}
+$('theme').onclick = () => {
+  const name = document.documentElement.dataset.theme === 'light' ? 'dark' : 'light';
+  theme(name);
+  localStorage.setItem('theme', name);
+};
+theme(localStorage.getItem('theme') === 'light' ? 'light' : 'dark');
+// Opens the device's own share window, where the user picks a messaging app and sends it there.
+$('share').hidden = !navigator.share;
+$('share').onclick = () => navigator.share({text: $('message').textContent}).catch(() => {});
 showStart().catch(error => status($('prepStatus'), 'error', error.message));

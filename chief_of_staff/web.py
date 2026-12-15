@@ -8,7 +8,7 @@ import asyncio
 import json
 import logging
 from dataclasses import asdict
-from datetime import date, timedelta
+from datetime import date
 from pathlib import Path
 
 import uvicorn
@@ -16,9 +16,10 @@ from starlette.applications import Starlette
 from starlette.middleware import Middleware
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 from starlette.requests import Request
-from starlette.responses import FileResponse, JSONResponse
+from starlette.responses import FileResponse, JSONResponse, Response
 from starlette.routing import Route
 
+from chief_of_staff.calendar_file import calendar
 from chief_of_staff.day import Commitment, InputProblem, find_day, resolve_day, tidy
 
 HOST = "127.0.0.1"
@@ -123,10 +124,8 @@ def create_app(memory) -> Starlette:
         return {"remembered": text, "day": day and {"date": day.isoformat(), "name": f"{day:%A}"}}
 
     async def read_start() -> dict:
-        today = date.today()
-        days = [today + timedelta(days=n) for n in range(7)]
         return {
-            "days": [{"date": d.isoformat(), "name": f"{d:%A}"} for d in days],
+            "today": date.today().isoformat(),
             "corrections": [asdict(p) for p in await memory.stored() if p.domain == "correction"],
             "limit": memory.MAX_CORRECTION,
             "domains": list(dict.fromkeys(memory.SOURCES.values())),
@@ -141,6 +140,14 @@ def create_app(memory) -> Starlette:
     async def start(request: Request) -> JSONResponse:
         return await respond(request, read_start())
 
+    async def calendar_file(request: Request) -> Response:
+        # Made from the day on the page, so it costs no model call.
+        if latest is None or request.query_params.get("day") != latest.day.isoformat():
+            return JSONResponse({"error": "Prepare the day first."}, 409, headers=HEADERS)
+        name = f'attachment; filename="chief-of-staff-{latest.day}.ics"'
+        headers = {**HEADERS, "Content-Disposition": name}
+        return Response(calendar(latest), headers=headers, media_type="text/calendar")
+
     def page_file(path: str, name: str) -> Route:
         async def send(request: Request) -> FileResponse:
             return FileResponse(PAGE / name, headers=HEADERS)
@@ -153,6 +160,7 @@ def create_app(memory) -> Starlette:
             page_file("/style.css", "style.css"),
             page_file("/app.js", "app.js"),
             Route("/api/start", start),
+            Route("/calendar.ics", calendar_file),
             post("/api/prep", prep_day),
             post("/api/draft", write_draft),
             post("/api/corrections", save_correction),
