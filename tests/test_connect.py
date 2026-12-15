@@ -66,10 +66,12 @@ class McpTest(unittest.TestCase):
         item = {"what": "Call", "kind": "event", "start": "15:00", "end": None}
         item |= {"waiting": "Kim", "domain": "work", "passages": [passage]}
         prep = {"commitments": [item, {**item, "what": "Choir"}], "clashes": [[0, 1]]}
+        prep["tight"] = [{"first": 0, "second": 1, "minutes": 10}]
         result = self.call("prep_day", {"day": "2026-12-17"}, {**prep, "unsupported": 0})["result"]
         text = result["content"][0]["text"]
         self.assertIn("- 15:00: Call (work, Kim is waiting)", text)
         self.assertIn("CLASH: Call overlaps Choir", text)
+        self.assertIn("Only 10 minutes between Call and Choir.", text)
         self.assertIn("notes.md", text)
         self.assertEqual(self.asked, [("/api/prep", {"day": "2026-12-17"})])
 

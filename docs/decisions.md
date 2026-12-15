@@ -19,6 +19,9 @@ Pattern Coach session that was open at the same time. The session that made them
 - **Changed:** this repo became the Chief of Staff, narrowed to one moment: prepare a day and catch
   a clash between work and family. The coach's data and prototype were removed here, and the app
   uses its own memory folder. Checkpoint `01M9XRYEWBWJYKWBYZ6MGX2W3Y`.
+- **Why this one first:** we finished the Chief of Staff before the coach because it can't work without
+  memory. The clash only appears when a work note, a family message and a correction are recalled
+  together.
 
 ## Let code find the clash, not the model (2026-12-15)
 
@@ -60,6 +63,15 @@ Pattern Coach session that was open at the same time. The session that made them
   settings. An item saved there has no date stamp or domain, so it counts as told by the user. In a
   real run, a dentist visit saved that way clashed with Friday's team lunch. Our own server stays,
   because only it returns checked times and clashes.
+
+## Show the clash in Cognee's graph, and mark what Cognee did not link (2026-12-15)
+
+- **Tried:** reading the day straight from Cognee's graph, expecting the call and the pickup to meet at 3pm.
+- **Learned:** the call was linked to 3:00pm. The pickup was linked only to the date, because "always 3pm
+  on Thursdays" names no date that Cognee could link. The clash came from our own time check.
+- **Changed:** the page draws Cognee's links as they are, adds the missing one dashed, and says that it is
+  ours. It uses three columns in order of time, so it also reads on a phone.
+  Checkpoint `GRAPHCHECKPOINT`.
 
 The entries below are from the coding coach. The first two still apply to this app.
 

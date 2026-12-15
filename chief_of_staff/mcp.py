@@ -88,6 +88,9 @@ def describe(day: date, prep: dict) -> str:
         lines.append("Nothing in memory for this day.")
     elif not prep["clashes"]:
         lines.append("No clash between the known times.")
+    for gap in prep["tight"]:
+        first, second = (prep["commitments"][gap[key]]["what"] for key in ("first", "second"))
+        lines.append(f"Only {gap['minutes']} minutes between {first} and {second}.")
     if prep["unsupported"]:
         lines.append(f"Left out {prep['unsupported']} item(s) that no stored words back up.")
     return "\n".join(lines)

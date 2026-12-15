@@ -8,9 +8,10 @@ those words, and whether two of them overlap. No model and no Cognee are needed.
 import re
 from dataclasses import dataclass, field, replace
 from datetime import date, time, timedelta
-from itertools import combinations
+from itertools import combinations, pairwise
 
 WEEKDAYS = ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"]
+SHORT_GAP = 30  # minutes; less than this between two events is worth a warning
 
 
 class InputProblem(Exception):
@@ -26,6 +27,7 @@ class Passage:
     title: str
     text: str
     about: str = ""  # for something told directly, the part of life chosen when it was added
+    item: str = ""  # which stored item it is in, so that the user can have it forgotten
 
 
 @dataclass
@@ -264,3 +266,20 @@ def overlaps(a: Commitment, b: Commitment) -> bool:
 def clashes(commitments: list[Commitment]) -> list[tuple[Commitment, Commitment]]:
     events = [c for c in commitments if c.kind == "event"]
     return [pair for pair in combinations(events, 2) if overlaps(*pair)]
+
+
+def tight(commitments: list[Commitment]) -> list[tuple[Commitment, Commitment, int]]:
+    """Events that follow each other closely, with the minutes between them.
+
+    Without a known end, the minutes count from the start, so the real gap is even smaller.
+    """
+    events = sorted(
+        (c for c in commitments if c.kind == "event" and c.start), key=lambda c: c.start
+    )
+    close = []
+    for first, second in pairwise(events):
+        left = first.end or first.start
+        minutes = (second.start.hour - left.hour) * 60 + second.start.minute - left.minute
+        if not overlaps(first, second) and minutes < SHORT_GAP:
+            close.append((first, second, minutes))
+    return close

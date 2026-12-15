@@ -28,7 +28,9 @@ from chief_of_staff.day import (
     mentions,
     resolve_day,
     tidy,
+    tight,
 )
+from chief_of_staff.graph import day_graph
 
 HOST = "127.0.0.1"
 PAGE = Path(__file__).resolve().parent / "page"
@@ -116,6 +118,10 @@ def create_app(memory) -> Starlette:
         return {
             "commitments": [describe(c) for c in latest.commitments],
             "clashes": [[numbered[id(a)], numbered[id(b)]] for a, b in latest.clashes],
+            "tight": [
+                {"first": numbered[id(a)], "second": numbered[id(b)], "minutes": minutes}
+                for a, b, minutes in tight(latest.commitments)
+            ],
             "unsupported": latest.unsupported,
         }
 
@@ -138,6 +144,12 @@ def create_app(memory) -> Starlette:
         day, _ = find_day(text, date.today())
         return {"remembered": text, "domain": domain, "day": day and named(day), "choices": []}
 
+    async def forget(data: dict) -> dict:
+        nonlocal latest
+        latest = None
+        await memory.forget_one(tidy(data.get("item"), "The item", 60))
+        return {}
+
     async def read_start() -> dict:
         saved = await memory.stored()
         dated, weekly = mentions(saved)
@@ -159,6 +171,13 @@ def create_app(memory) -> Starlette:
     async def start(request: Request) -> JSONResponse:
         return await respond(request, read_start())
 
+    async def graph(request: Request) -> JSONResponse:
+        async def read_graph() -> dict:
+            day = resolve_day(tidy(request.query_params.get("day"), "The day", 20), date.today())
+            return day_graph(await memory.graph(), day)
+
+        return await respond(request, read_graph())
+
     async def calendar_file(request: Request) -> Response:
         # Made from the day on the page, so it costs no model call.
         if latest is None or request.query_params.get("day") != latest.day.isoformat():
@@ -179,10 +198,12 @@ def create_app(memory) -> Starlette:
             page_file("/style.css", "style.css"),
             page_file("/app.js", "app.js"),
             Route("/api/start", start),
+            Route("/api/graph", graph),
             Route("/calendar.ics", calendar_file),
             post("/api/prep", prep_day),
             post("/api/draft", write_draft),
             post("/api/corrections", save_correction),
+            post("/api/forget", forget),
         ],
         # Refuses other host names, so a website can't point its own name at this page.
         middleware=[Middleware(TrustedHostMiddleware, allowed_hosts=[HOST, "localhost"])],

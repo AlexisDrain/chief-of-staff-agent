@@ -17,6 +17,7 @@ from chief_of_staff.day import (
     resolve_day,
     split_passages,
     tidy,
+    tight,
     times_in,
     with_date,
 )
@@ -223,6 +224,25 @@ class ReadingTest(unittest.TestCase):
         notes = split_passages("n", "work", (DATA / "meeting_notes.md").read_text(encoding="utf-8"))
         chat = split_passages("c", "family", (DATA / "family_chat.md").read_text(encoding="utf-8"))
         self.assertEqual((len(notes), len(chat)), (4, 8))
+
+
+class ShortGapTest(unittest.TestCase):
+    def at(self, what, start, end=None, kind="event"):
+        return Commitment(what, kind, start, end, "")
+
+    def test_close_events_are_named_with_the_minutes_between_them(self):
+        call = self.at("Call", time(14), time(14, 50))
+        pickup = self.at("Pickup", time(15))
+        found = [(a.what, b.what, m) for a, b, m in tight([pickup, call])]
+        self.assertEqual(found, [("Call", "Pickup", 10)])
+        # Without a known end, the start counts: the gap can only be smaller.
+        self.assertEqual(len(tight([self.at("Pickup", time(14, 50)), self.at("Call", time(15))])), 1)
+
+    def test_clashes_tasks_and_unknown_times_are_not_short_gaps(self):
+        call = self.at("Call", time(15), time(15, 45))
+        self.assertEqual(tight([call, self.at("Pickup", time(15))]), [])
+        self.assertEqual(tight([call, self.at("Send deck", time(15, 50), kind="task")]), [])
+        self.assertEqual(tight([call, self.at("Choir", None), self.at("Train", time(16, 15))]), [])
 
 
 if __name__ == "__main__":

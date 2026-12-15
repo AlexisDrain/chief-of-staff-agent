@@ -35,7 +35,7 @@ async function call(path, body) {
 async function work(box, text, task) {
   if (working) return false;
   working = true;
-  const buttons = () => document.querySelectorAll('button:not(.card, #theme)'), start = Date.now();
+  const buttons = () => document.querySelectorAll('button:not(.card, .node, #theme)'), start = Date.now();
   const seconds = () => `${Math.round((Date.now() - start) / 1000)} s`;
   buttons().forEach(b => b.disabled = true);
   // Screen readers skip the clock, or they would read every second aloud.
@@ -87,6 +87,120 @@ function card(c, clashing) {
   if (c.waiting) box.append(el('small', '', `${c.waiting} is waiting`));
   box.append(el('small', '', title(c.domain)), el('small', 'toggle'));
   return box;
+}
+
+// The day in Cognee's graph: its times in order, what is linked to them, then the rest. No model.
+let drawn = null, chosen = '';
+const SVG = 'http://www.w3.org/2000/svg';
+
+function timeName(label) {  // "2026-12-17 15:00:00/2026-12-17 15:45:00", or only a date
+  const times = label.split('/').map(t => t.slice(11, 16)).filter(Boolean).map(clock);
+  return times.join(' to ') || 'no set time';
+}
+
+// The links behind the clash. Cognee may know a time only as "always 3pm on Thursdays", which is no
+// date it can link. Then the time our own check found is added as a link, and marked as ours.
+function clashLinks(graph, prep) {
+  const found = new Set();
+  const words = text => text.toLowerCase().match(/\p{L}{4,}/gu) || [];
+  const times = new Set(graph.nodes.filter(n => n.column === 'time').map(n => n.id));
+  const start = id => graph.nodes.find(n => n.id === id).label.slice(11, 16);
+  for (const [a, b] of prep ? prep.clashes : []) {
+    const pair = [a, b].map(i => prep.commitments[i]).map(c => {
+      const score = n => words(n.label).filter(w => words(c.what).includes(w)).length;
+      const plan = graph.nodes.filter(n => n.column === 'plan' && score(n)).sort((x, y) => score(y) - score(x))[0];
+      const link = plan && graph.edges.find(e => [e.source, e.target].includes(plan.id)
+        && [e.source, e.target].some(id => times.has(id) && start(id) === c.start));
+      return {c, plan, link, time: link && [link.source, link.target].find(id => times.has(id))};
+    });
+    for (const [one, other] of [pair, [...pair].reverse()]) {
+      if (one.link) found.add(one.link);
+      else if (one.plan && other.time) {
+        const link = {source: one.plan.id, target: other.time, label: `(${when(one.c)}, found by the time check) overlaps`, ours: true};
+        graph.edges.push(link);
+        found.add(link);
+      }
+    }
+  }
+  return found;
+}
+
+async function drawGraph(prep) {
+  const day = shown.date;
+  let graph;
+  try { graph = await call(`/api/graph?day=${day}`); } catch { graph = {nodes: [], edges: []}; }
+  if (day !== shown.date) return;  // the user went on to another day
+  const red = clashLinks(graph, prep), place = {}, boxes = {};
+  const near = n => {  // how far down the things it is linked to are
+    const at = graph.edges.filter(e => e.source === n.id || e.target === n.id)
+      .map(e => place[e.source === n.id ? e.target : e.source]).filter(p => p !== undefined);
+    return at.length ? at.reduce((a, b) => a + b) / at.length : 99;
+  };
+  const columns = ['time', 'plan', 'detail'].map(name => {
+    const nodes = graph.nodes.filter(n => n.column === name);
+    const rank = new Map(nodes.map(n => [n, name === 'time' ? n.label.slice(11) || '99' : near(n)]));
+    nodes.sort((a, b) => rank.get(a) < rank.get(b) ? -1 : rank.get(a) > rank.get(b) ? 1 : 0);
+    nodes.forEach((n, i) => place[n.id] = i / nodes.length);
+    const column = el('div', 'column');
+    column.append(...nodes.map(n => {
+      const box = boxes[n.id] = el('button', `node ${name === 'time' ? '' : color(n.domains.find(d => domains.includes(d)))}`, name === 'time' ? timeName(n.label) : n.label);
+      box.type = 'button';
+      box.setAttribute('aria-pressed', false);
+      box.classList.toggle('clashing', [...red].some(e => [e.source, e.target].includes(n.id)));
+      box.onclick = () => { chosen = chosen === n.id ? '' : n.id; mark(); };
+      return box;
+    }));
+    return column;
+  });
+  const svg = document.createElementNS(SVG, 'svg');
+  svg.setAttribute('aria-hidden', 'true');
+  const lines = graph.edges.map(e => {
+    const line = document.createElementNS(SVG, 'path');
+    line.classList.toggle('clashing', red.has(e));
+    line.classList.toggle('ours', !!e.ours);
+    return line;
+  });
+  svg.append(...[...lines].sort((a, b) => a.classList.contains('clashing') - b.classList.contains('clashing')));
+  $('graph').replaceChildren(svg, ...columns);
+  $('graphBox').hidden = !graph.edges.length;
+  $('oursNote').hidden = !graph.edges.some(e => e.ours);
+  chosen = '';
+  drawn = {graph, boxes, lines};
+  mark();
+  connect();
+}
+
+// Draws the links between the boxes where they are now.
+function connect() {
+  if (!drawn || $('graphBox').hidden) return;
+  const all = $('graph').getBoundingClientRect();
+  drawn.graph.edges.forEach((e, i) => {
+    let [a, b] = [e.source, e.target].map(id => drawn.boxes[id].getBoundingClientRect());
+    if (a.left > b.left) [a, b] = [b, a];
+    const y1 = a.top + a.height / 2 - all.top, y2 = b.top + b.height / 2 - all.top, x1 = a.right - all.left;
+    // Two in the same column are joined by a bow on their right.
+    const same = a.left === b.left, x2 = (same ? b.right : b.left) - all.left, bend = same ? x1 + 22 : (x1 + x2) / 2;
+    drawn.lines[i].setAttribute('d', `M${x1} ${y1}C${bend} ${y1} ${bend} ${y2} ${x2} ${y2}`);
+  });
+}
+
+// Brings out the chosen box with its links, and says them in words.
+function mark() {
+  const {graph, boxes, lines} = drawn;
+  const name = id => boxes[id].textContent;
+  const mine = graph.edges.filter(e => e.source === chosen || e.target === chosen);
+  const near = new Set([chosen, ...mine.flatMap(e => [e.source, e.target])]);
+  $('graph').classList.toggle('choosing', !!chosen);
+  for (const id in boxes) {
+    boxes[id].classList.toggle('near', near.has(id));
+    boxes[id].setAttribute('aria-pressed', id === chosen);
+  }
+  graph.edges.forEach((e, i) => lines[i].classList.toggle('near', mine.includes(e)));
+  $('links').replaceChildren(...mine.map(e => {
+    const line = el('p');
+    line.append(el('b', '', name(e.source)), ` ${e.label} `, el('b', '', name(e.target)));
+    return line;
+  }));
 }
 
 // What is stored about one commitment, shown with the card it belongs to.
@@ -162,6 +276,7 @@ function show(prep) {
   $('calendar').href = `/calendar.ics?day=${shown.date}`;
   $('legend').replaceChildren(...legend(commitments));
   $('notices').replaceChildren(
+    ...prep.tight.map(({first, second, minutes}) => el('li', '', `${minutes ? `Only ${minutes} minutes` : 'No time at all'} between “${commitments[first].what}” and “${commitments[second].what}”. I don't know how long the way takes.`)),
     ...unknown.map(c => el('li', '', `I don't know the time of “${c.what}”, so I can't check it for clashes. If you know it, tell me under “Add something”.`)),
     ...commitments.filter(c => c.unconfirmed).map(c => el('li', '', `${c.unconfirmed} for “${c.what}” is not in your stored words, so I left it out.`)),
     ...(prep.unsupported ? [el('li', '', `I left out ${prep.unsupported} item(s) that no stored words back up.`)] : []));
@@ -185,6 +300,7 @@ async function prep() {
     const found = await call('/api/prep', {day: day.date});
     show(found);
     clash = found.clashes.length > 0;
+    drawGraph(found);
     if (clash) clashDays.add(day.date); else clashDays.delete(day.date);
     refresh();
     return 'Recalled';
@@ -202,6 +318,26 @@ async function prep() {
   });
 }
 
+// Forgets one thing the user said. It can't be undone, so it takes a second click.
+function forgetButton(c) {
+  const button = el('button', 'forget', 'Forget');
+  button.type = 'button';
+  button.disabled = working;
+  button.setAttribute('aria-label', `Forget “${c.text}”`);
+  button.onblur = () => { button.textContent = 'Forget'; };
+  button.onclick = async () => {
+    if (button.textContent === 'Forget') { button.textContent = 'Really forget?'; return; }
+    await work($('correctStatus'), 'Forgetting it.', async () => {
+      await call('/api/forget', {item: c.item});
+      clashDays.clear();
+      await showStart();
+      choose(shown.date);  // what was recalled may have used it
+      return 'Forgotten';
+    });
+  };
+  return button;
+}
+
 async function showStart() {
   const start = await call('/api/start');
   saved = start.corrections;
@@ -211,6 +347,7 @@ async function showStart() {
   $('corrections').replaceChildren(...start.corrections.map(c => {
     const item = el('li', '', c.text);
     item.append(el('small', '', c.title.split(', ').pop()));
+    if (c.item) item.append(forgetButton(c));
     return item;
   }));
   $('told').hidden = !start.corrections.length;
@@ -298,6 +435,7 @@ function choose(date) {
   $('result').hidden = true;
   status($('prepStatus'), '', '');
   refresh();
+  drawGraph();
 }
 
 $('goToClash').onclick = () => {
@@ -415,4 +553,5 @@ setInterval(async () => {
   status($('prepStatus'), 'done', added.length
     ? `New from another app: “${added[0].text}”. Prep the day to see it.` : 'Memory has changed. Prep the day again.');
 }, 3000);
+new ResizeObserver(connect).observe($('graph'));
 showStart().catch(error => status($('prepStatus'), 'error', error.message));
