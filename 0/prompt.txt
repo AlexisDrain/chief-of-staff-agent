@@ -1,0 +1,1 @@
+Can you make it more responsive design? So that the mobile version and desktop version is the same? I was thinking this line could be horizontal on desktop. What do you think?
