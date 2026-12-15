@@ -9,6 +9,7 @@ import os
 from dataclasses import dataclass
 from datetime import date
 from pathlib import Path
+from uuid import uuid4
 
 ROOT = Path(__file__).resolve().parent.parent
 DATA = ROOT / "data"
@@ -23,6 +24,9 @@ os.environ.setdefault("CACHE_ROOT_DIRECTORY", str(STORE / "cache"))
 os.environ.setdefault("COGNEE_LOGS_DIR", str(STORE / "logs"))
 os.environ.setdefault("TELEMETRY_DISABLED", "1")
 os.environ.setdefault("LOG_LEVEL", "ERROR")
+# Feedback is recorded on purpose with the record command. Cognee's automatic detection adds a
+# model call per question, in a format that some providers reject.
+os.environ.setdefault("AUTO_FEEDBACK", "false")
 
 import cognee  # noqa: E402  (also loads .env)
 from cognee import SearchType  # noqa: E402
@@ -32,7 +36,7 @@ from cognee.tasks.ingestion.data_item import DataItem  # noqa: E402
 COACH_PROMPT = """You are a coding-practice coach who remembers this learner.
 Answer only from the context you are given; if it does not cover the question, say so.
 Back up advice with the learner's own attempts, by problem title, and with how topics
-build on each other. Speak to the learner as "you". Use at most six short sentences."""
+build on each other. Name the attempts instead of counting them. Speak to the learner as "you". Use at most six short sentences."""
 
 
 class MemoryProblem(Exception):
@@ -119,6 +123,8 @@ async def ask(question: str) -> Answer:
         datasets=[DATASET],
         system_prompt=COACH_PROMPT,
         include_references=True,
+        # A session of its own, so the answer comes from stored memory, not from earlier chats.
+        session_id=f"ask-{uuid4()}",
     )
     if not results:
         raise MemoryProblem("Memory returned nothing for that question.")
