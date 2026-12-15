@@ -48,6 +48,17 @@ Pattern Coach session that was open at the same time. The session that made them
 - **Changed:** there is one line of time, and each source's part of life has its own color. A card
   opens its own stored words. A clash is open from the start, with both sources and the message.
 
+## Open the same memory to Cognee's MCP server (2026-12-15)
+
+- **Tried:** only our own MCP server, which asks the running page.
+- **Learned:** Cognee's official server can open our memory folder too. Over standard input it hung
+  for a minute on Windows, until its databases ran inside the server process. It also saves to
+  Cognee's default dataset, while we used one with our own name.
+- **Changed:** we use the default dataset, and `cognee-mcp` starts the official server with our
+  settings. An item saved there has no date stamp or domain, so it counts as told by the user. In a
+  real run, a dentist visit saved that way clashed with Friday's team lunch. Our own server stays,
+  because only it returns checked times and clashes.
+
 The entries below are from the coding coach. The first two still apply to this app.
 
 ## Give each question its own session (2026-12-15)

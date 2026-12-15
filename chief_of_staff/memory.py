@@ -8,7 +8,6 @@ import json
 import os
 from dataclasses import dataclass
 from datetime import date, datetime
-from pathlib import Path
 from typing import Literal
 from uuid import uuid4
 
@@ -24,27 +23,14 @@ from chief_of_staff.day import (
     tidy,
     with_date,
 )
+from chief_of_staff.settings import DATASET, ROOT, prepare
 
-ROOT = Path(__file__).resolve().parent.parent
 DATA = ROOT / "data"
-STORE = ROOT / ".chief_memory"  # ignored by git; delete it to start with an empty memory
-DATASET = "chief_of_staff"
 # Each source and the part of life it belongs to. The page gives every domain its own color.
 SOURCES = {"meeting_notes.md": "work", "family_chat.md": "family"}
 MAX_CORRECTION = 300  # characters
 
-# Cognee reads these when it is imported, so they are set first. A fixed folder is what
-# lets a new process find what an earlier one learned.
-os.environ.setdefault("SYSTEM_ROOT_DIRECTORY", str(STORE / "system"))
-os.environ.setdefault("DATA_ROOT_DIRECTORY", str(STORE / "data"))
-os.environ.setdefault("CACHE_ROOT_DIRECTORY", str(STORE / "cache"))
-os.environ.setdefault("COGNEE_LOGS_DIR", str(STORE / "logs"))
-os.environ.setdefault("TELEMETRY_DISABLED", "1")
-os.environ.setdefault("LOG_LEVEL", "ERROR")
-# Corrections are saved on purpose with the correct command. Cognee's automatic detection adds a
-# model call per question, in a format that some providers reject.
-os.environ.setdefault("AUTO_FEEDBACK", "false")
-
+prepare()
 import cognee  # noqa: E402  (also loads .env)
 from cognee import SearchType  # noqa: E402
 from cognee.infrastructure.databases.exceptions import DatabaseNotCreatedError  # noqa: E402
@@ -57,7 +43,8 @@ PREP_PROMPT = """You read one person's memory: notes, chats and what they told y
 every part of their life. Use only the context you are given.
 
 - Leave out things that only concern other people, and requests the person did not agree to.
-- Lines from "Me to my assistant" or "Correction from me" are what the person told you directly.
+- Lines from "Me to my assistant" or "Correction from me", and loose sentences outside the notes
+  and chats, are what the person told you directly.
   Each is either a new commitment, which counts without any other source, or a correction.
 - "Tomorrow" and weekdays count from the date at the start of the line.
 - A statement about what always happens on a weekday applies to that day. Combine it with the
@@ -234,7 +221,9 @@ async def stored() -> list[Passage]:
     passages = []
     for item in await _items():
         async with open_data_file(item.raw_data_location, mode="r", encoding="utf-8") as file:
-            passages += split_passages(item.label or item.name, _domain(item), file.read())
+            source = item.label or "another app"
+            title = f"Added {item.created_at:%A %Y-%m-%d}"
+            passages += split_passages(source, _domain(item), file.read(), title)
     if not passages:
         raise MemoryProblem("Memory is empty. Run the load command first.")
     return passages
@@ -291,4 +280,5 @@ async def _items() -> list:
 
 
 def _domain(item) -> str:
-    return next(iter(json.loads(item.node_set or "[]")), "")
+    """Anything saved without a domain, for example through Cognee's MCP server, was told directly."""
+    return next(iter(json.loads(item.node_set or "[]")), "correction")

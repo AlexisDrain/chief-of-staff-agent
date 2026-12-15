@@ -68,6 +68,24 @@ uv run python -m chief_of_staff prep thursday
 }
 ```
 
+### Cognee's own MCP server
+
+Cognee's official MCP server can work on the same memory, so any MCP app can save to it and search it
+directly. Use the JSON above with `"cognee-mcp"` in place of `"mcp"`. uv downloads the server on
+its first start, which is large, and keeps it apart from this project.
+
+Try it: stop the page, and have the app remember "I take Mia to the dentist on Friday 2026-12-18 at
+12:30pm". Close the app, start the page and prep Friday. The dentist clashes with the team lunch.
+
+| | `mcp` | `cognee-mcp` |
+|---|---|---|
+| Made by | this project | Cognee, unchanged |
+| Gives | checked days, clashes, a message | `remember`, `recall`, `forget` on all of memory |
+| The page | must be running | must be stopped, because one program opens the memory at a time |
+
+Full dates work best there, because "tomorrow" is stored as it was said. Its `forget` tool can delete
+everything, so let your app ask you before it uses that one.
+
 ## How it works
 
 1. `prep` asks Cognee's `recall` for the day's commitments. The model lists them with the exact

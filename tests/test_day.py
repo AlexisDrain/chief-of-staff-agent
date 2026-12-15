@@ -116,6 +116,12 @@ class CheckTest(unittest.TestCase):
 
 
 class ReadingTest(unittest.TestCase):
+    def test_sentence_from_another_app_is_kept_whole(self):
+        text = "Dentist on Friday 2026-12-18 at 4:30pm.\nBring the form."
+        [passage] = split_passages("another app", "correction", text, "Added Tuesday")
+        self.assertEqual((passage.title, passage.text), ("Added Tuesday", text))
+        self.assertEqual(split_passages("another app", "correction", " \n", "Added Tuesday"), [])
+
     def test_day_in_a_sentence_is_kept_as_a_date(self):
         for text, day, dated in [
             ("Pick up my child at 10 pm tomorrow", date(2026, 12, 16), True),

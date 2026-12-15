@@ -96,13 +96,17 @@ def with_date(text: str, today: date) -> str:
 MESSAGE = re.compile(r"\[(?P<when>[^\]]+)\] (?P<who>[^:]+): (?P<text>.*)")
 
 
-def split_passages(source: str, domain: str, text: str) -> list[Passage]:
-    """A stored item as separate meetings or messages, so each can be shown on its own."""
+def split_passages(source: str, domain: str, text: str, title: str = "") -> list[Passage]:
+    """A stored item as separate meetings or messages, so each can be shown on its own.
+
+    Text in neither layout, such as a sentence saved by another app, stays whole under the title.
+    """
     if "\n## " in text:  # notes, with one heading per meeting
         sections = [section.partition("\n") for section in text.split("\n## ")[1:]]
         return [Passage(source, domain, title.strip(), body.strip()) for title, _, body in sections]
     found = [MESSAGE.fullmatch(line.strip()) for line in text.splitlines()]
-    return [Passage(source, domain, f"{m['who']}, {m['when']}", m["text"]) for m in found if m]
+    lines = [Passage(source, domain, f"{m['who']}, {m['when']}", m["text"]) for m in found if m]
+    return lines or ([Passage(source, domain, title, text.strip())] if text.strip() else [])
 
 
 CLOCK = re.compile(

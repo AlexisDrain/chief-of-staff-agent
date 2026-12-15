@@ -1,12 +1,15 @@
 """The calendar file and the MCP server: no key, network or stored data needed."""
 
 import json
+import os
 import subprocess
 import sys
 import unittest
 from datetime import date, time
 from types import SimpleNamespace
+from unittest import mock
 
+from chief_of_staff import settings
 from chief_of_staff.calendar_file import calendar
 from chief_of_staff.day import Commitment, InputProblem, Passage
 from chief_of_staff.mcp import reply
@@ -92,6 +95,21 @@ class McpTest(unittest.TestCase):
         self.assertEqual(answers[1]["result"]["protocolVersion"], "2025-06-18")
         self.assertEqual(len(answers[2]["result"]["tools"]), 3)
         self.assertEqual(answers[3]["error"]["code"], -32601)
+
+
+class CogneeMcpTest(unittest.TestCase):
+    def test_official_server_gets_this_memory_and_no_key_on_the_command_line(self):
+        with (
+            mock.patch.dict(os.environ, {"LLM_API_KEY": "made-up-key"}),
+            mock.patch("dotenv.dotenv_values", return_value={}),
+            mock.patch("subprocess.run") as run,
+        ):
+            run.return_value.returncode = 0
+            os.environ.pop("SYSTEM_ROOT_DIRECTORY", None)
+            self.assertEqual(settings.cognee_mcp(), 0)
+            self.assertEqual(os.environ["SYSTEM_ROOT_DIRECTORY"], str(settings.STORE / "system"))
+            self.assertEqual(os.environ["COGNEE_MCP_AGENT_SCOPED"], "false")
+        self.assertNotIn("made-up-key", " ".join(run.call_args.args[0]))
 
 
 if __name__ == "__main__":

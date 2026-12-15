@@ -1,4 +1,4 @@
-"""Command line for Chief of Staff: python -m chief_of_staff load | prep | add | correct | forget | web | mcp."""
+"""Command line for Chief of Staff: python -m chief_of_staff --help lists the commands."""
 
 import argparse
 import asyncio
@@ -24,6 +24,7 @@ def parse() -> argparse.Namespace:
     web.add_argument("--port", type=int, default=8000)
     mcp = commands.add_parser("mcp", help="let an AI app use the running page (MCP)")
     mcp.add_argument("--port", type=int, default=8000, help="the port of the running page")
+    commands.add_parser("cognee-mcp", help="run Cognee's own MCP server on this memory")
     return parser.parse_args()
 
 
@@ -104,6 +105,10 @@ def main() -> int:
 
         serve(args.port)
         return 0
+    if args.command == "cognee-mcp":
+        from chief_of_staff.settings import cognee_mcp
+
+        return cognee_mcp()
     try:
         asyncio.run(run(args))
     except KeyboardInterrupt:  # Ctrl+C is how the page is stopped
