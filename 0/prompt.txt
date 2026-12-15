@@ -1,0 +1,56 @@
+Background (from the session that started this one):
+This is for the Agentic AI Hackathon 2.0, Track 2 (Persistent Personal Agent). Submissions close today, 2026-12-15, at 4:30 PM Pacific, and it was about 1:00 PM when this was written. Aim for a working command-line demo by about 2:15 PM and the page by about 3:15 PM, which leaves time for rehearsal and the write-up. Judging: Cognee 25%, technical 25%, impact 20%, use of Entire 15%, demo 10%, security 5%. Required: at least two small sources in Cognee, runtime recall with nothing hard-coded, memory that survives a fresh start, Entire enabled with one decision checkpoint to show, and memory that the app truly depends on.
+
+The user first built Pattern Coach in this repo, then decided to pursue both ideas and finish the Chief of Staff first. Pattern Coach now lives in https://github.com/AlexisDrain/pattern-coach (local folder `D:\DProjects\AI\pattern-coach`), including the unfinished `web-ui` branch, which is only on this PC. Don't work in that folder.
+
+What exists here: `main` has the memory core (Cognee 1.6.13, Claude Opus 5.5, local fastembed embeddings) and the partner's one-pager. The local, unpushed `web-ui` branch adds a page built on the web server Cognee already installs, plus tests. `.env` is set up on this PC with a working key. Package security findings all come through Cognee and can't be removed (tested), so don't spend time on them; our own code had 0 Snyk findings before the page was added.
+
+The repo https://github.com/AlexisDrain/chief-of-staff-agent and its Entire checkpoints, including prompts and transcripts, are public. Use fictional data only and mention nothing private. The partner has write access and may push at any time. Entire's remote refuses direct pushes to `main`, so use a branch and pull request. Git commits already use the user's GitHub no-reply address; keep it. Another session handles planning, the Snyk rescan and the project summary.
+
+Task:
+Build the Chief of Staff agent described in `docs/chief-of-staff-one-pager.md` (on `origin/main`, written by the user's partner). Reuse the memory code and web page already in this repo, which were written for a different idea, a coding tutor called Pattern Coach.
+
+**First**
+1. Run `entire status` and confirm it is enabled and tracking this session. If not, stop and tell the user.
+2. Confirm the working tree is clean. Another session (the Pattern Coach web page) was told to commit and stop. If files are still changing, stop and say so. If a leftover server holds port 8000, use another port; don't stop a program you didn't start.
+3. Run `git fetch`. If the partner (`jadenguyenux`) has pushed a branch that already builds this, stop and tell the user.
+4. Create branch `chief-of-staff` from `web-ui`, then merge `origin/main` into it (checked: it merges cleanly). Read the one-pager, `README.md`, `docs/decisions.md`, the package, the tests and `data/`.
+
+**Build, in this order, committing at each working step**
+1. **Sources.** Two small fictional sources: about 4 work meeting notes and about 8 family chat messages, with explicit dates and times, one planted clash (the Thursday 3pm investor call with Dana against the promised school pickup) and several ordinary commitments, so the clash isn't obvious. Today is Tuesday 2026-12-15, so Thursday is 2026-12-17. "Tomorrow" would be Wednesday, so make the main question "Prep me for Thursday" or have the app resolve a chosen day properly.
+2. **Memory.** Load both through Cognee. Let the user save a correction, such as "School pickup is always 3pm on Thursdays", and have it change later answers. The demo must depend on it: before the correction the pickup has no time, so no clash is reported; after it, and after a restart, the clash is found.
+3. **Prep me for a day.** Recall the commitments from Cognee at runtime, then show what is due, who is waiting, and any clash, each with the source it came from. Check time overlaps in ordinary code on the recalled commitments, not by the model's guess. Say so when a time is unknown. Nothing about people, times or the clash may be hard-coded in code or prompts.
+4. **One drafted message** for the clash, shown for the user to copy. It must never be sent.
+5. **Phone-shaped web page** adapted from the existing one: prep for a day, clash and draft, the memory behind it, and a box for corrections.
+
+Commit a working version of 1 to 4 on the command line before the page. Only if time allows: a small graph view of the path between the two commitments.
+
+**Clean up**
+- Rename the package and all text from Pattern Coach to Chief of Staff, and remove the coach's data and `prototype/` on this branch. They are already safe in the separate `pattern-coach` repo. Keep the Git history.
+- Keep the useful lessons in `docs/decisions.md` and add an entry for this switch: what was tried, what was learned, what changed. Write only what the repo and one-pager support, and ask the user for the reason if it isn't recorded.
+- Use a separate memory folder or dataset for this app. Don't delete or reset the existing `.memory/` without asking.
+
+**Rules**
+- Keep one session per question and `AUTO_FEEDBACK` off, as `docs/decisions.md` explains. Keep the page on `127.0.0.1`, escape all model and user text, limit input sizes, and return plain errors.
+- Add no direct dependency without asking. Never print, read out or commit `.env` or the API key. Claude Opus calls are paid, so use stubs for layout and tests and keep real runs few. Cognee reads `.env` over shell variables, and Windows needs `PYTHONUTF8=1`.
+- Answers took 17 to 40 seconds in the coach's page. Measure this, show a clear waiting state, and look for a simple way to shorten it, since the demo is live.
+
+**Done means**
+- The demo works with the real model, each step in a new process: load, prep (no clash), correct, restart, prep again (clash found, with sources and a draft). Report the real output and timings, including failures.
+- Small tests run without a key or network and cover overlap checks, unknown times, input checks and escaping.
+- `README.md` has the setup, the demo steps and known weak points.
+- Before the first push, scan the commits and all unpushed checkpoints for keys, email and private details, show the user what would become public, and ask for their go-ahead in this session. The push will also upload the Pattern Coach page's unpushed checkpoints, so include those. Fetch first, never force-push, and open a pull request into `main` without merging it.
+
+Report as soon as steps 1 to 4 work, so the user can try it.
+
+Shared notes folder for this group of sessions (outside the repo; read siblings' notes there, leave hand-over notes or large findings there instead of pasting them into messages): C:\Users\alexi\AppData\Local\Claude-Data\claude_pzs8sxrjxfjjc\side-session-notes\local_f2e5a1db-60e8-4cad-99af-fc5a183937cd
+
+---
+
+<task-notification>
+<task-id>bhg38dwhd</task-id>
+<tool-use-id>toolu_01XJMHKiWeQQsEZVqLv5AKnE</tool-use-id>
+<output-file>C:\Users\alexi\AppData\Local\Temp\claude\6a068c518910e2ba\43b01323-eeea-460a-a5f4-7481ee8e85dd\tasks\bhg38dwhd.output</output-file>
+<status>completed</status>
+<summary>Background command "Rehearse forget, prep, correct and prep with the real model" completed (exit code 0)</summary>
+</task-notification>
