@@ -3,60 +3,63 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Pattern Coach</title>
+<title>Chief of Staff</title>
 <link rel="icon" href="data:,">
 <link rel="stylesheet" href="/style.css">
 <script src="/app.js" defer></script>
 </head>
 <body>
-<header>
-  <h1>Pattern Coach</h1><span id="who"></span>
-</header>
 <main>
-  <div class="col">
-    <section aria-labelledby="askTitle">
-      <h2 id="askTitle">Ask your coach</h2>
-      <form id="askForm">
-        <button class="main big" type="button" id="next">What should I practice next, and why?</button>
-        <label for="question">Or ask something else</label>
-        <div class="row">
-          <input id="question" autocomplete="off" required>
-          <button type="submit">Ask</button>
-        </div>
-      </form>
-      <p class="status" id="askStatus" role="status"></p>
-      <div id="answer" hidden>
-        <p class="asked" id="asked"></p>
-        <div class="reply" id="reply"></div>
-        <h3>The memory behind this answer</h3>
-        <div id="named"></div>
-        <details id="others"><summary></summary><div></div></details>
+  <header><h1>Chief of Staff</h1></header>
+
+  <form id="prepForm">
+    <fieldset>
+      <legend>Which day?</legend>
+      <div id="days"></div>
+    </fieldset>
+    <button class="main" type="submit" id="prep">Prep me</button>
+  </form>
+  <p class="status" id="prepStatus" role="status"></p>
+
+  <div id="result" hidden>
+    <section id="clash" aria-labelledby="clashTitle">
+      <h2 id="clashTitle">You can't be in both places</h2>
+      <div id="clashes"></div>
+      <h3>Suggested message</h3>
+      <p class="status" id="draftStatus" role="status"></p>
+      <div id="draft" hidden>
+        <p id="to"></p>
+        <blockquote id="message"></blockquote>
+        <p class="warn" id="draftWarning" hidden></p>
+        <button type="button" id="copy">Copy message</button>
+        <span class="note">Nothing is sent from here.</span>
       </div>
     </section>
-  </div>
-  <div class="col">
-    <section aria-labelledby="recordTitle">
-      <h2 id="recordTitle">Record an attempt</h2>
-      <form id="recordForm">
-        <label for="problem">Problem title</label>
-        <input id="problem" name="problem" autocomplete="off" required>
-        <label for="topic">Topic</label>
-        <input id="topic" name="topic" list="topics" autocomplete="off" required>
-        <datalist id="topics"></datalist>
-        <fieldset><legend>How did it go?</legend><div class="row" id="results"></div></fieldset>
-        <label for="mistake">What went wrong? (optional)</label>
-        <textarea id="mistake" name="mistake" rows="2"></textarea>
-        <label for="help">What helped? (optional)</label>
-        <textarea id="help" name="help_that_worked" rows="2"></textarea>
-        <button class="main" type="submit">Save to memory</button>
-      </form>
-      <p class="status" id="recordStatus" role="status"></p>
+
+    <section aria-labelledby="dayTitle">
+      <h2 id="dayTitle"></h2>
+      <p id="verdict"></p>
+      <div class="sides" aria-hidden="true"><span class="work">Work</span><span class="family">Family</span></div>
+      <ol id="timeline"></ol>
+      <ul id="notices"></ul>
     </section>
-    <section aria-labelledby="historyTitle">
-      <h2 id="historyTitle">What I remember about you</h2>
-      <div id="history"></div>
+
+    <section aria-labelledby="memoryTitle">
+      <h2 id="memoryTitle">The memory behind it</h2>
+      <div id="memory"></div>
     </section>
   </div>
+
+  <section aria-labelledby="correctTitle">
+    <h2 id="correctTitle">Put something right</h2>
+    <form id="correctForm">
+      <label for="text">I remember it from now on, also after a restart.</label>
+      <textarea id="text" rows="2" required></textarea>
+      <button type="submit">Remember this</button>
+    </form>
+    <p class="status" id="correctStatus" role="status"></p>
+    <div id="told" hidden><h3>What you told me</h3><ul id="corrections"></ul></div>
+  </section>
 </main>
 </body>
 </html>

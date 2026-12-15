@@ -1,6 +1,6 @@
-"""Pattern Coach's page: ask, see the memory behind the answer, record an attempt.
+"""Chief of Staff's page: prep a day, see the clash and the memory behind it, put things right.
 
-The page holds no advice and no history. Everything it shows comes from memory.py.
+The page holds no people, times or advice. Everything it shows comes from memory.py.
 It listens on this computer only, because there is no sign-in and each question costs money.
 """
 
@@ -8,6 +8,7 @@ import asyncio
 import json
 import logging
 from dataclasses import asdict
+from datetime import date, timedelta
 from pathlib import Path
 
 import uvicorn
@@ -18,12 +19,11 @@ from starlette.requests import Request
 from starlette.responses import FileResponse, JSONResponse
 from starlette.routing import Route
 
-from pattern_coach import RESULTS
+from chief_of_staff.day import Commitment, InputProblem, resolve_day, tidy
 
 HOST = "127.0.0.1"
 PAGE = Path(__file__).resolve().parent / "page"
 MAX_BODY = 8_000  # bytes
-LIMITS = {"question": 500, "problem": 120, "topic": 60, "mistake": 300, "help_that_worked": 300}
 HEADERS = {
     "Content-Security-Policy": "default-src 'none'; script-src 'self'; style-src 'self'; "
     "connect-src 'self'; img-src data:; base-uri 'none'; form-action 'none'; "
@@ -32,76 +32,58 @@ HEADERS = {
     "Referrer-Policy": "no-referrer",
     "Cache-Control": "no-store",
 }
-log = logging.getLogger("pattern_coach.web")
+log = logging.getLogger("chief_of_staff.web")
 
 
-class BadInput(Exception):
+class BadRequest(InputProblem):
     """Something in the request is wrong. The message is shown on the page."""
 
-    def __init__(self, message: str, status: int = 400):
+    def __init__(self, message: str, status: int):
         super().__init__(message)
         self.status = status
 
 
 async def read_json(request: Request) -> dict:
     # Another website can't send this content type here without the browser asking us first,
-    # so it can't spend the learner's model credit or write to their memory.
+    # so it can't spend the user's model credit or write to their memory.
     if request.headers.get("content-type", "").split(";")[0].strip() != "application/json":
-        raise BadInput("Send the request as JSON.", 415)
+        raise BadRequest("Send the request as JSON.", 415)
     body = b""
     async for part in request.stream():
         body += part
         if len(body) > MAX_BODY:
-            raise BadInput("That is too long.", 413)
+            raise BadRequest("That is too long.", 413)
     try:
         data = json.loads(body)
     except ValueError:
-        raise BadInput("The request could not be read.") from None
+        data = None
     if not isinstance(data, dict):
-        raise BadInput("The request could not be read.")
+        raise BadRequest("The request could not be read.", 400)
     return data
 
 
-def clean(data: dict, field: str, name: str, required: bool = True) -> str | None:
-    """One text field on a single line, within its limit."""
-    value = data.get(field)
-    if value is None:
-        value = ""
-    if not isinstance(value, str):
-        raise BadInput(f"{name} must be text.")
-    value = "".join(c for c in " ".join(value.split()) if c.isprintable())
-    if required and not value:
-        raise BadInput(f"{name} is empty.")
-    if len(value) > LIMITS[field]:
-        raise BadInput(f"{name} is too long. The limit is {LIMITS[field]} characters.")
-    return value or None
-
-
-def clean_attempt(data: dict) -> dict:
-    if data.get("result") not in RESULTS:
-        raise BadInput("Choose how it went.")
-    attempt = {
-        "problem": clean(data, "problem", "Problem"),
-        "topic": clean(data, "topic", "Topic").lower(),
-        "result": data["result"],
-        "mistake": clean(data, "mistake", "What went wrong", required=False),
-        "help_that_worked": clean(data, "help_that_worked", "What helped", required=False),
+def describe(commitment: Commitment) -> dict:
+    """One commitment as JSON, on the side of life its first note or message came from."""
+    sides = [p.side for p in commitment.passages if p.side != "correction"]
+    return {
+        **asdict(commitment),
+        "start": commitment.start and commitment.start.strftime("%H:%M"),
+        "end": commitment.end and commitment.end.strftime("%H:%M"),
+        "side": sides[0] if sides else "family",
     }
-    for field in ("mistake", "help_that_worked"):  # memory.py ends the sentence itself
-        attempt[field] = (attempt[field] or "").rstrip(" .") or None
-    return attempt
 
 
 def create_app(memory) -> Starlette:
     """memory is the memory module, or a stand-in with the same functions in the tests."""
     busy = asyncio.Lock()
+    latest = None  # the prep a draft is written for, so the page can show the clash first
 
     async def respond(request: Request, work) -> JSONResponse:
         """The result of work, or a plain message when it fails."""
         try:
             return JSONResponse(await work, headers=HEADERS)
-        except BadInput as error:
-            message, status = str(error), error.status
+        except InputProblem as error:
+            message, status = str(error), getattr(error, "status", 400)
         except Exception as error:
             # Only the type is logged: the message of a model error can hold settings.
             log.error("%s failed: %s", request.url.path, type(error).__name__)
@@ -115,57 +97,64 @@ def create_app(memory) -> Starlette:
     async def one_at_a_time(request: Request, work) -> dict:
         data = await read_json(request)
         if busy.locked():
-            raise BadInput("Still working on the last request. Try again in a moment.", 409)
+            raise BadRequest("Still working on the last request. Try again in a moment.", 409)
         async with busy:
             return await work(data)
 
-    async def answer_question(data: dict) -> dict:
-        answer = await memory.ask(clean(data, "question", "Your question"))
+    async def prep_day(data: dict) -> dict:
+        nonlocal latest
+        latest = None
+        latest = await memory.prep(resolve_day(tidy(data.get("day"), "The day", 20), date.today()))
+        numbered = {id(c): number for number, c in enumerate(latest.commitments)}
         return {
-            "answer": answer.text,
-            "passages": [
-                {**asdict(passage), "named": memory.is_named(passage, answer.text)}
-                for passage in answer.passages
-            ],
+            "commitments": [describe(c) for c in latest.commitments],
+            "clashes": [[numbered[id(a)], numbered[id(b)]] for a, b in latest.clashes],
+            "unsupported": latest.unsupported,
         }
 
-    async def save_attempt(data: dict) -> dict:
-        return {"remembered": await memory.record_attempt(clean_attempt(data))}
+    async def write_draft(data: dict) -> dict:
+        if latest is None or not latest.clashes or data.get("day") != latest.day.isoformat():
+            raise BadRequest("Prepare the day first. A draft needs a clash.", 409)
+        return asdict(await memory.draft(latest))
 
-    async def read_memory() -> dict:
-        passages = await memory.stored()
-        attempts = [memory.read_attempt(p.text) for p in passages if p.kind == "attempt_history"]
+    async def save_correction(data: dict) -> dict:
+        nonlocal latest
+        latest = None  # it may no longer be true
+        return {"remembered": await memory.correct(data.get("text"))}
+
+    async def read_start() -> dict:
+        today = date.today()
+        days = [today + timedelta(days=n) for n in range(7)]
         return {
-            "learner": memory.learner_name(),
-            "attempts": sorted(attempts, key=lambda a: a["date"], reverse=True),
-            "topics": [p.title for p in passages if p.kind == "topic_notes"],
-            "results": RESULTS,
-            "limits": LIMITS,
+            "days": [{"date": d.isoformat(), "name": f"{d:%A}"} for d in days],
+            "corrections": [asdict(p) for p in await memory.stored() if p.side == "correction"],
+            "limit": memory.MAX_CORRECTION,
         }
 
-    async def ask(request: Request) -> JSONResponse:
-        return await respond(request, one_at_a_time(request, answer_question))
+    def post(path: str, work) -> Route:
+        async def handle(request: Request) -> JSONResponse:
+            return await respond(request, one_at_a_time(request, work))
 
-    async def record(request: Request) -> JSONResponse:
-        return await respond(request, one_at_a_time(request, save_attempt))
+        return Route(path, handle, methods=["POST"])
 
-    async def overview(request: Request) -> JSONResponse:
-        return await respond(request, read_memory())
+    async def start(request: Request) -> JSONResponse:
+        return await respond(request, read_start())
 
-    def page_file(name: str):
+    def page_file(path: str, name: str) -> Route:
         async def send(request: Request) -> FileResponse:
             return FileResponse(PAGE / name, headers=HEADERS)
 
-        return send
+        return Route(path, send)
 
     return Starlette(
         routes=[
-            Route("/", page_file("index.html")),
-            Route("/style.css", page_file("style.css")),
-            Route("/app.js", page_file("app.js")),
-            Route("/api/memory", overview),
-            Route("/api/ask", ask, methods=["POST"]),
-            Route("/api/attempts", record, methods=["POST"]),
+            page_file("/", "index.html"),
+            page_file("/style.css", "style.css"),
+            page_file("/app.js", "app.js"),
+            Route("/api/start", start),
+            post("/api/prep", prep_day),
+            post("/api/draft", write_draft),
+            post("/api/corrections", save_correction),
         ],
         # Refuses other host names, so a website can't point its own name at this page.
         middleware=[Middleware(TrustedHostMiddleware, allowed_hosts=[HOST, "localhost"])],
@@ -173,7 +162,9 @@ def create_app(memory) -> Starlette:
 
 
 async def serve(memory, port: int) -> None:
-    print(f"Pattern Coach is at http://{HOST}:{port} (Ctrl+C stops it)", flush=True)
+    print("Opening memory...", flush=True)
+    await memory.warm_up()
+    print(f"Chief of Staff is at http://{HOST}:{port} (Ctrl+C stops it)", flush=True)
     config = uvicorn.Config(
         create_app(memory), host=HOST, port=port, log_level="warning", server_header=False
     )

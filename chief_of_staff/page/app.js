@@ -1,7 +1,6 @@
 // Shows what the server recalled. All text is added with textContent, so it can't run as HTML.
 const $ = id => document.getElementById(id);
-const NEXT = $('next').textContent;
-let working = false;
+let working = false, shown = null;  // shown: the day on the page, {date, name}
 
 function el(tag, cls, text) {
   const e = document.createElement(tag);
@@ -23,28 +22,32 @@ async function call(path, body) {
     });
     data = await response.json();
   } catch {
-    throw new Error('Pattern Coach is not answering. Check that it is still running.');
+    throw new Error('Chief of Staff is not answering. Check that it is still running.');
   }
   if (!response.ok) throw new Error(data.error || 'Something went wrong. Try again.');
   return data;
 }
 
-// One request at a time, with a clock, because answers and saves take a while.
+// One request at a time, with a clock, because recalling and saving take a while.
 async function work(box, text, task) {
-  if (working) return;
+  if (working) return false;
   working = true;
-  const buttons = document.querySelectorAll('button'), start = Date.now();
+  const buttons = document.querySelectorAll('button, #days input'), start = Date.now();
+  const seconds = () => `${Math.round((Date.now() - start) / 1000)} s`;
   buttons.forEach(b => b.disabled = true);
   // Screen readers skip the clock, or they would read every second aloud.
   const clock = el('span');
   clock.setAttribute('aria-hidden', 'true');
   status(box, 'busy', text);
   box.append(clock);
-  const timer = setInterval(() => clock.textContent = ` ${Math.round((Date.now() - start) / 1000)} s`, 1000);
+  const timer = setInterval(() => clock.textContent = ' ' + seconds(), 1000);
   try {
-    status(box, 'done', await task());
+    const done = await task();
+    status(box, 'done', done && `${done} (${seconds()})`);
+    return true;
   } catch (error) {
     status(box, 'error', error.message);
+    return false;
   } finally {
     clearInterval(timer);
     buttons.forEach(b => b.disabled = false);
@@ -52,71 +55,156 @@ async function work(box, text, task) {
   }
 }
 
-function card(p) {
-  const kind = {attempt_history: 'Your attempt', topic_notes: 'Topic note', feedback: 'Your feedback'}[p.kind];
-  const box = el('div', 'item');
-  if (p.title) box.append(el('b', '', p.title));
-  box.append(el('span', '', p.text), el('small', '', `${kind || 'Stored'}, from “${p.source}”`));
+function clock(text) {
+  const [hour, minute] = text.split(':').map(Number);
+  return `${hour % 12 || 12}:${String(minute).padStart(2, '0')} ${hour < 12 ? 'AM' : 'PM'}`;
+}
+
+function when(c) {
+  if (!c.start) return 'Time unknown';
+  return (c.kind === 'task' ? 'Due by ' : '') + clock(c.start) + (c.end ? ` to ${clock(c.end)}` : '');
+}
+
+function card(c, clashing) {
+  const box = el('div', `card ${c.side} ${c.kind}${clashing ? ' clashing' : ''}${c.start ? '' : ' unknown'}`);
+  box.append(el('b', '', c.what));
+  // The start is beside the card, on the line of time.
+  const rest = !c.start ? 'Time unknown' : c.kind === 'task' ? 'Due' : c.end && `until ${clock(c.end)}`;
+  if (rest) box.append(el('small', '', rest));
+  if (c.waiting) box.append(el('small', 'waiting', `${c.waiting} is waiting`));
   return box;
 }
 
-function ask(question) {
-  return work($('askStatus'), 'Recalling from memory. This can take a minute.', async () => {
-    $('answer').hidden = true;
-    const {answer, passages} = await call('/api/ask', {question});
-    // Feedback has no title the answer could name, so it is always shown.
-    const first = p => p.named || p.kind === 'feedback';
-    const named = passages.filter(first), others = passages.filter(p => !first(p));
-    $('asked').textContent = 'You asked: ' + question;
-    // The model marks important words with **two stars**. Anything else it writes stays plain text.
-    $('reply').replaceChildren(...answer.split('**').map((part, i) => el(i % 2 ? 'b' : 'span', '', part)));
-    $('named').replaceChildren(...named.map(card));
-    if (!named.length) $('named').append(el('p', 'empty', 'The answer does not name a stored attempt or topic.'));
-    $('others').hidden = !others.length;
-    $('others').open = false;
-    $('others').firstElementChild.textContent = `Also stored in the sources Cognee used (${others.length})`;
-    $('others').lastElementChild.replaceChildren(...others.map(card));
-    $('answer').hidden = false;
+// Work on the left, family on the right, the time between them. Two sides that clash share a row.
+function timeline(commitments, clashes) {
+  const done = new Set(), clashing = new Set(clashes.flat());
+  return commitments.map((c, i) => {
+    if (done.has(i)) return null;
+    const pair = clashes.find(p => p.includes(i)), other = pair && pair[pair[0] === i ? 1 : 0];
+    const row = [i];
+    if (pair && !done.has(other) && commitments[other].side !== c.side) row.push(other);
+    row.forEach(n => done.add(n));
+    const line = el('li', clashing.has(i) ? 'clashing' : '');
+    const time = el('span', 'time', c.start ? clock(c.start) : '?');
+    if (!c.start) time.setAttribute('aria-hidden', 'true');
+    line.append(time, ...row.map(n => card(commitments[n], clashing.has(n))));
+    return line;
+  }).filter(Boolean);
+}
+
+function memory(c, open) {
+  const box = el('details');
+  box.open = open;
+  box.append(el('summary', '', c.what), ...c.passages.map(p => {
+    const item = el('div', 'passage ' + p.side);
+    item.append(el('p', '', p.text), el('small', '', `${p.title} (${p.source})`));
+    return item;
+  }));
+  return box;
+}
+
+function show(prep) {
+  const {commitments, clashes} = prep, clashing = new Set(clashes.flat());
+  const unknown = commitments.filter(c => !c.start && c.kind === 'event');
+  $('dayTitle').textContent = `${shown.name}, ${shown.date}`;
+  $('verdict').textContent = !commitments.length ? 'Nothing in memory for this day.'
+    : clashes.length ? ''
+    : 'No clash between the times I know' + (unknown.length ? `, but ${unknown.length} time${unknown.length > 1 ? 's are' : ' is'} missing.` : '.');
+  $('verdict').hidden = !$('verdict').textContent;
+  $('timeline').replaceChildren(...timeline(commitments, clashes));
+  document.querySelector('.sides').hidden = !commitments.length;
+  $('notices').replaceChildren(
+    ...unknown.map(c => el('li', '', `I don't know the time of “${c.what}”, so I can't check it for clashes. Tell me below if you know it.`)),
+    ...commitments.filter(c => c.unconfirmed).map(c => el('li', '', `${c.unconfirmed} for “${c.what}” is not in your stored words, so I left it out.`)),
+    ...(prep.unsupported ? [el('li', '', `I left out ${prep.unsupported} item(s) that no stored words back up.`)] : []));
+  $('clash').hidden = !clashes.length;
+  $('clashes').replaceChildren(...clashes.map(([a, b]) => {
+    const line = el('p');
+    line.append(el('b', '', commitments[a].what), ` (${when(commitments[a])}) overlaps `,
+      el('b', '', commitments[b].what), ` (${when(commitments[b])}).`);
+    return line;
+  }));
+  const order = commitments.map((c, i) => i).sort((a, b) => clashing.has(b) - clashing.has(a));
+  $('memory').replaceChildren(...order.map(i => memory(commitments[i], clashing.has(i))));
+  $('memory').parentElement.hidden = !commitments.length;
+  $('result').hidden = false;
+}
+
+async function prep(day) {
+  $('result').hidden = $('draft').hidden = true;
+  shown = day;
+  let clash = false;
+  const ready = await work($('prepStatus'), `Recalling ${day.name} from memory. This takes 10 to 20 seconds.`, async () => {
+    const found = await call('/api/prep', {day: day.date});
+    show(found);
+    clash = found.clashes.length > 0;
+    return 'Recalled';
+  });
+  if (!ready || !clash) return;
+  // The clash is on screen already, the draft follows.
+  await work($('draftStatus'), 'Writing a message.', async () => {
+    const draft = await call('/api/draft', {day: day.date});
+    $('to').textContent = 'To ' + draft.to;
+    $('message').textContent = draft.message;
+    $('draftWarning').hidden = !draft.overlaps.length;
+    $('draftWarning').textContent = `Check the suggested time: it overlaps ${draft.overlaps.join(' and ')}.`;
+    $('draft').hidden = false;
     return '';
   });
 }
 
-async function showMemory() {
-  const m = await call('/api/memory');
-  $('who').textContent = `Learner: ${m.learner} (sample data)`;
-  $('topics').replaceChildren(...m.topics.map(t => { const o = el('option'); o.value = t.toLowerCase(); return o; }));
-  if (!$('results').children.length) $('results').append(...m.results.map(r => {
-    const label = el('label', 'choice'), input = el('input');
-    Object.assign(input, {type: 'radio', name: 'result', value: r, required: true});
-    label.append(input, r);
+async function showStart() {
+  const start = await call('/api/start');
+  if (!$('days').children.length) $('days').append(...start.days.map((day, i) => {
+    const label = el('label'), input = el('input');
+    Object.assign(input, {type: 'radio', name: 'day', value: day.date, checked: i === 1});
+    input.day = day;
+    label.append(input, el('span', '', day.name.slice(0, 3)), el('b', '', String(+day.date.slice(8))));
+    input.setAttribute('aria-label', `${day.name} ${day.date}`);
     return label;
   }));
-  for (const [id, field] of [['question'], ['problem'], ['topic'], ['mistake'], ['help', 'help_that_worked']])
-    $(id).maxLength = m.limits[field || id];
-  $('history').replaceChildren(...m.attempts.map(a => {
-    const row = el('div', 'past');
-    row.append(el('span', '', a.problem), el('small', '', `${a.result}, ${a.topic}, ${a.date}`));
-    if (a.mistake) row.append(el('p', '', 'Went wrong: ' + a.mistake));
-    if (a.help_that_worked) row.append(el('p', '', 'Helped: ' + a.help_that_worked));
-    return row;
+  $('text').maxLength = start.limit;
+  $('corrections').replaceChildren(...start.corrections.map(c => {
+    const item = el('li', '', c.text);
+    item.append(el('small', '', c.title.split(', ').pop()));
+    return item;
   }));
-  if (!m.attempts.length) $('history').append(el('p', 'empty', 'No attempts yet. Record one, or run the load command to add the sample history.'));
+  $('told').hidden = !start.corrections.length;
+  label();
 }
 
-$('next').onclick = () => ask(NEXT);
-$('askForm').onsubmit = event => {
+function label() {
+  $('prep').textContent = `Prep me for ${document.querySelector('#days input:checked').day.name}`;
+}
+
+$('days').onchange = label;
+$('prepForm').onsubmit = event => {
   event.preventDefault();
-  const question = $('question').value.trim();
-  if (question) ask(question);
+  const chosen = document.querySelector('#days input:checked');
+  if (chosen) prep(chosen.day);
 };
-$('recordForm').onsubmit = event => {
+$('correctForm').onsubmit = async event => {
   event.preventDefault();
-  const form = event.target, attempt = Object.fromEntries(new FormData(form));
-  work($('recordStatus'), 'Saving to memory. This can take a minute.', async () => {
-    const {remembered} = await call('/api/attempts', attempt);
-    form.reset();
-    await showMemory();
-    return 'Remembered: ' + remembered;
+  const text = $('text').value.trim();
+  if (!text) return;
+  const saved = await work($('correctStatus'), 'Adding it to memory. This takes 10 to 20 seconds.', async () => {
+    await call('/api/corrections', {text});
+    event.target.reset();
+    await showStart();
+    // What is on the page was recalled before this was known.
+    $('result').hidden = true;
+    status($('prepStatus'), '', '');
+    return 'Remembered';
   });
+  if (saved) $('prep').focus();
 };
-showMemory().catch(error => $('history').replaceChildren(el('p', 'status error', error.message)));
+$('copy').onclick = async () => {
+  try {
+    await navigator.clipboard.writeText($('message').textContent);
+    $('copy').textContent = 'Copied';
+    setTimeout(() => $('copy').textContent = 'Copy message', 2000);
+  } catch {
+    getSelection().selectAllChildren($('message'));  // ready for Ctrl+C
+  }
+};
+showStart().catch(error => status($('prepStatus'), 'error', error.message));
