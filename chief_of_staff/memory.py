@@ -28,6 +28,7 @@ ROOT = Path(__file__).resolve().parent.parent
 DATA = ROOT / "data"
 STORE = ROOT / ".chief_memory"  # ignored by git; delete it to start with an empty memory
 DATASET = "chief_of_staff"
+# Each source and the part of life it belongs to. The page gives every domain its own color.
 SOURCES = {"meeting_notes.md": "work", "family_chat.md": "family"}
 MAX_CORRECTION = 300  # characters
 
@@ -50,9 +51,9 @@ from cognee.infrastructure.files.utils.open_data_file import open_data_file  # n
 from cognee.infrastructure.llm.config import get_llm_config  # noqa: E402
 from cognee.tasks.ingestion.data_item import DataItem  # noqa: E402
 
-PREP_PROMPT = """You read one person's memory: work notes, family chat and corrections they made.
-"I" and "Me" are that person. List every commitment they have on the day asked about, work and
-family alike. Use only the context you are given.
+PREP_PROMPT = """You read one person's memory: notes, chats and corrections they made.
+"I" and "Me" are that person. List every commitment they have on the day asked about, from
+every part of their life. Use only the context you are given.
 
 - Leave out things that only concern other people, and requests the person did not agree to.
 - A statement about what always happens on a weekday applies to that day. Combine it with the
@@ -144,8 +145,8 @@ def check_settings() -> None:
 
 async def load() -> list[str]:
     """Remember both starting sources. Running it twice does not store them twice."""
-    for name, side in SOURCES.items():
-        await _remember((DATA / name).read_text(encoding="utf-8"), name, side)
+    for name, domain in SOURCES.items():
+        await _remember((DATA / name).read_text(encoding="utf-8"), name, domain)
     return list(SOURCES)
 
 
@@ -160,7 +161,7 @@ async def correct(text: str) -> str:
 
 async def forget_corrections() -> int:
     """Remove every saved correction and keep the two sources. Returns how many there were."""
-    items = [item for item in await _items() if _side(item) == "correction"]
+    items = [item for item in await _items() if _domain(item) == "correction"]
     for item in items:
         await cognee.forget(data_id=item.id, dataset=DATASET)
     return len(items)
@@ -226,7 +227,7 @@ async def stored() -> list[Passage]:
     passages = []
     for item in await _items():
         async with open_data_file(item.raw_data_location, mode="r", encoding="utf-8") as file:
-            passages += split_passages(item.label or item.name, _side(item), file.read())
+            passages += split_passages(item.label or item.name, _domain(item), file.read())
     if not passages:
         raise MemoryProblem("Memory is empty. Run the load command first.")
     return passages
@@ -261,11 +262,11 @@ async def _recall(question: str, prompt: str, shape: type[BaseModel]):
     return shape.model_validate(first.structured)
 
 
-async def _remember(text: str, label: str, side: str) -> None:
+async def _remember(text: str, label: str, domain: str) -> None:
     await cognee.remember(
         DataItem(data=text, label=label, literal_text=True),
         dataset_name=DATASET,
-        node_set=[side],
+        node_set=[domain],
         self_improvement=False,
     )
 
@@ -282,5 +283,5 @@ async def _items() -> list:
     return []
 
 
-def _side(item) -> str:
+def _domain(item) -> str:
     return next(iter(json.loads(item.node_set or "[]")), "")

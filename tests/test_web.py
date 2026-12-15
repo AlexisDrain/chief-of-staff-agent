@@ -9,7 +9,7 @@ from starlette.testclient import TestClient
 
 from chief_of_staff import memory as real
 from chief_of_staff.day import Commitment, Passage, clashes, tidy
-from chief_of_staff.web import create_app
+from chief_of_staff.web import create_app, describe
 
 URL = "http://127.0.0.1"
 TODAY = date.today().isoformat()
@@ -17,7 +17,7 @@ TODAY = date.today().isoformat()
 
 class FakeMemory:
     MemoryProblem, CogneeProblem = real.MemoryProblem, real.CogneeProblem
-    MAX_CORRECTION = real.MAX_CORRECTION
+    MAX_CORRECTION, SOURCES = real.MAX_CORRECTION, {"a": "work", "b": "health", "c": "work"}
 
     def __init__(self, error=None, what="Choir"):
         self.error, self.what, self.days, self.corrections = error, what, [], []
@@ -63,9 +63,16 @@ class PageTest(unittest.TestCase):
 
         after = self.post("/api/prep", {"day": TODAY}).json()
         self.assertEqual(after["clashes"], [[0, 1]])
-        self.assertEqual([c["side"] for c in after["commitments"]], ["work", "family"])
+        self.assertEqual([c["domain"] for c in after["commitments"]], ["work", "family"])
         self.assertEqual(after["commitments"][0]["passages"][0]["source"], "notes.md")
         self.assertEqual(self.post("/api/draft", {"day": TODAY}).json()["to"], "Kim")
+
+    def test_each_domain_is_listed_once_so_it_gets_one_color(self):
+        self.assertEqual(self.client.get("/api/start").json()["domains"], ["work", "health"])
+
+    def test_commitment_known_only_from_a_correction_has_no_domain(self):
+        told = Passage("correction", "correction", "Me", "Dentist at 4pm")
+        self.assertEqual(describe(Commitment("x", "event", None, None, "", [told]))["domain"], "other")
 
     def test_draft_is_only_for_the_day_that_was_prepared(self):
         self.memory.corrections.append("x")

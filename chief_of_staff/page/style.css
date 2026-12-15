@@ -1,4 +1,4 @@
-:root{color-scheme:light;--ink:#16202b;--soft:#556270;--line:#d3dae1;--ground:#dfe5ea;--screen:#f7f9fa;--card:#fff;--work:#2350a0;--workbg:#e7eefb;--family:#17694c;--familybg:#e2f3ea;--clash:#b52a17;--clashbg:#fdeae6}
+:root{color-scheme:light;--ink:#16202b;--soft:#556270;--line:#d3dae1;--ground:#dfe5ea;--screen:#f7f9fa;--card:#fff;--clash:#b52a17;--clashbg:#fdeae6}
 *{box-sizing:border-box}
 body{margin:0;background:var(--ground);color:var(--ink);font:16px/1.45 "Segoe UI Variable Text","Segoe UI",system-ui,-apple-system,Roboto,sans-serif}
 main{max-width:430px;min-height:100vh;margin:0 auto;padding:18px 16px 40px;background:var(--screen)}
@@ -41,25 +41,22 @@ blockquote{background:var(--card);border-radius:14px 14px 14px 3px;padding:12px 
 .warn{margin-bottom:12px;font-weight:600}
 
 #verdict{margin-top:4px}
-.sides{display:grid;grid-template-columns:1fr 64px 1fr;margin:14px 0 4px;font-weight:650}
-.sides .work{color:var(--work)}
-.sides .family{grid-column:3;color:var(--family)}
-#timeline{position:relative}
-#timeline::before{content:"";position:absolute;inset:0 auto 0 50%;width:2px;margin-left:-1px;background:var(--line)}
-#timeline li{position:relative;display:grid;grid-template-columns:minmax(0,1fr) 64px minmax(0,1fr);align-items:center;padding:6px 0}
+/* One color per part of life, all dark enough for white text. Red is kept for clashes. */
+.c0{--c:#2b5fc7}.c1{--c:#1b7a52}.c2{--c:#7a3fb0}.c3{--c:#955400}.c4{--c:#0b7083}.c5{--c:#b02a70}.c-other{--c:#556270}
+#legend{display:flex;flex-wrap:wrap;gap:4px 18px;margin:10px 0 6px}
+#legend li{display:flex;align-items:center;gap:7px;font-size:15px}
+#legend li::before{content:"";width:13px;height:13px;border-radius:4px;background:var(--c)}
+#timeline li{display:grid;grid-template-columns:78px minmax(0,1fr);padding:5px 0}
 #timeline li.clashing{margin:6px -16px;padding:12px 16px;background:var(--clashbg)}
-.time{grid-column:2;grid-row:1;justify-self:center;padding:3px 0;background:var(--screen);font-size:12.5px;font-weight:650;white-space:nowrap;font-variant-numeric:tabular-nums}
-li.clashing .time{background:var(--clash);color:#fff;border-radius:6px;padding:3px 4px}
-.card{grid-row:1;border-radius:10px;padding:8px 10px;font-size:14.5px;line-height:1.3;overflow-wrap:anywhere;border:1px solid transparent}
-.card b{font-weight:600}
-.card.work{grid-column:1;background:var(--workbg)}
-.card.family{grid-column:3;background:var(--familybg)}
-.card.work b{color:var(--work)}
-.card.family b{color:var(--family)}
-.card.clashing{background:var(--card);border-color:var(--clash)}
-.card.unknown{background:none;border:1.5px dashed var(--soft)}
-.card small{margin-top:2px;color:var(--ink)}
-.card .waiting{font-weight:600}
+.time{justify-self:start;align-self:start;margin-top:8px;font-size:14px;font-weight:650;white-space:nowrap;font-variant-numeric:tabular-nums}
+li.clashing .time{color:var(--clash)}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px}
+.card{border-radius:10px;padding:8px 11px;font-size:15px;line-height:1.3;overflow-wrap:anywhere;border:2px solid var(--c);background:var(--c);color:#fff}
+.card b{font-weight:650}
+.card small{margin-top:2px;color:inherit}
+/* A task is outlined: something to finish, not a place to be. */
+.card.task,.card.unknown{background:var(--card);color:var(--c)}
+.card.unknown{border-style:dashed}
 #notices li{margin-top:10px;padding:10px 12px;background:var(--card);border:1px solid var(--line);border-radius:10px;font-size:15px}
 
 details{border-top:1px solid var(--line)}
@@ -68,8 +65,7 @@ summary{padding:11px 0;cursor:pointer;font-weight:600}
 .passage{margin:0 0 10px;padding:8px 12px;border-radius:10px;font-size:15px;overflow-wrap:anywhere}
 .passage p{white-space:pre-line}
 .passage small{margin-top:3px}
-.passage.work{background:var(--workbg)}
-.passage.family{background:var(--familybg)}
+.passage{background:color-mix(in srgb,var(--c,#556270) 11%,white)}
 .passage.correction{background:var(--card);border:1px solid var(--ink)}
 
 #correctForm label{display:block;margin:4px 0 8px;color:var(--soft)}
@@ -80,7 +76,7 @@ textarea{display:block;width:100%;margin-bottom:10px;padding:10px 12px;backgroun
 /* Between phone and desktop: the phone layout as a sheet with a little more room. */
 @media(min-width:600px){body{padding:24px}main{max-width:560px;min-height:0;padding:24px 28px 36px;border-radius:24px;box-shadow:0 12px 40px #16202b2e}#clash{margin-inline:-28px;padding-inline:28px}}
 
-/* Desktop: the same page with time running left to right, work above the line, family below. */
+/* Desktop: the same page with time running left to right. */
 @media(min-width:960px){
 main{max-width:1240px;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);column-gap:56px;align-items:start;padding:28px 40px 44px}
 header,#result{grid-column:1/-1}
@@ -88,18 +84,14 @@ header,#result{grid-column:1/-1}
 #correct{padding-top:14px}
 #clash{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);column-gap:56px;margin-inline:-40px;padding-inline:40px}
 #clash h3{margin-top:0}
-.lines{display:grid;grid-template-columns:72px minmax(0,1fr);grid-template-rows:auto auto auto;margin-top:16px}
-.sides{grid-row:1/4;grid-template-columns:none;grid-template-rows:subgrid;margin:0}
-.sides .work{align-self:end;padding-bottom:20px}
-.sides .family{grid-column:1;grid-row:3;padding-top:20px}
-#timeline{grid-column:2;grid-row:1/4;display:grid;grid-template-rows:subgrid;grid-auto-flow:column;grid-auto-columns:minmax(132px,1fr);overflow-x:auto}
-#timeline::before{display:none}
-#timeline li,#timeline li.clashing{grid-row:1/4;grid-template-columns:minmax(0,1fr);grid-template-rows:subgrid;margin:0;padding:12px 6px}
-#timeline li::before{content:"";grid-row:2;grid-column:1;height:2px;margin:0 -6px;background:var(--line)}
-#timeline .time{position:relative;grid-row:2;grid-column:1;margin:10px 0;padding:3px 8px}
-#timeline .card{grid-column:1}
-.card.work{grid-row:1;align-self:end}
-#timeline .card.family{grid-row:3;align-self:start}
+#timeline{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(136px,1fr);margin-top:14px;overflow-x:auto}
+#timeline li,#timeline li.clashing{display:block;margin:0;padding:10px 6px 12px}
+.time{position:relative;display:block;justify-self:stretch;margin:0 0 12px;padding-bottom:14px}
+/* The line of time, with a mark where each row starts. */
+.time::before{content:"";position:absolute;inset:auto -6px 0;height:2px;background:var(--line)}
+.time::after{content:"";position:absolute;left:0;bottom:-4px;width:10px;height:10px;border-radius:50%;background:var(--ink)}
+li.clashing .time::after{background:var(--clash)}
+.cards{grid-template-columns:minmax(0,1fr)}
 #memory{columns:2;column-gap:56px}
 details{break-inside:avoid}
 }

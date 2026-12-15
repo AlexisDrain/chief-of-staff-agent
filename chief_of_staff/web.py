@@ -63,13 +63,13 @@ async def read_json(request: Request) -> dict:
 
 
 def describe(commitment: Commitment) -> dict:
-    """One commitment as JSON, on the side of life its first note or message came from."""
-    sides = [p.side for p in commitment.passages if p.side != "correction"]
+    """One commitment as JSON, with the part of life its first note or message came from."""
+    domains = [p.domain for p in commitment.passages if p.domain != "correction"]
     return {
         **asdict(commitment),
         "start": commitment.start and commitment.start.strftime("%H:%M"),
         "end": commitment.end and commitment.end.strftime("%H:%M"),
-        "side": sides[0] if sides else "family",
+        "domain": domains[0] if domains else "other",
     }
 
 
@@ -127,8 +127,9 @@ def create_app(memory) -> Starlette:
         days = [today + timedelta(days=n) for n in range(7)]
         return {
             "days": [{"date": d.isoformat(), "name": f"{d:%A}"} for d in days],
-            "corrections": [asdict(p) for p in await memory.stored() if p.side == "correction"],
+            "corrections": [asdict(p) for p in await memory.stored() if p.domain == "correction"],
             "limit": memory.MAX_CORRECTION,
+            "domains": list(dict.fromkeys(memory.SOURCES.values())),
         }
 
     def post(path: str, work) -> Route:

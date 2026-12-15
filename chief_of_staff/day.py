@@ -22,7 +22,7 @@ class Passage:
     """One meeting note, message or correction, as it was saved."""
 
     source: str
-    side: str  # work, family or correction
+    domain: str  # the part of life it belongs to, such as work, or "correction"
     title: str
     text: str
 
@@ -69,13 +69,13 @@ STAMP = re.compile(r"\[[^\]]*\]")
 MESSAGE = re.compile(r"\[(?P<when>[^\]]+)\] (?P<who>[^:]+): (?P<text>.*)")
 
 
-def split_passages(source: str, side: str, text: str) -> list[Passage]:
+def split_passages(source: str, domain: str, text: str) -> list[Passage]:
     """A stored item as separate meetings or messages, so each can be shown on its own."""
-    if side == "work":
+    if "\n## " in text:  # notes, with one heading per meeting
         sections = [section.partition("\n") for section in text.split("\n## ")[1:]]
-        return [Passage(source, side, title.strip(), body.strip()) for title, _, body in sections]
+        return [Passage(source, domain, title.strip(), body.strip()) for title, _, body in sections]
     found = [MESSAGE.fullmatch(line.strip()) for line in text.splitlines()]
-    return [Passage(source, side, f"{m['who']}, {m['when']}", m["text"]) for m in found if m]
+    return [Passage(source, domain, f"{m['who']}, {m['when']}", m["text"]) for m in found if m]
 
 
 CLOCK = re.compile(

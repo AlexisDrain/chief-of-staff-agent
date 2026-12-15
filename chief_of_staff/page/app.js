@@ -1,6 +1,6 @@
 // Shows what the server recalled. All text is added with textContent, so it can't run as HTML.
 const $ = id => document.getElementById(id);
-let working = false, shown = null;  // shown: the day on the page, {date, name}
+let working = false, domains = [], shown = null;  // shown: the day on the page, {date, name}
 
 function el(tag, cls, text) {
   const e = document.createElement(tag);
@@ -65,38 +65,54 @@ function when(c) {
   return (c.kind === 'task' ? 'Due by ' : '') + clock(c.start) + (c.end ? ` to ${clock(c.end)}` : '');
 }
 
+// Every part of life has its own color, in the order the server lists them.
+function color(domain) {
+  return domains.includes(domain) ? `c${domains.indexOf(domain) % 6}` : 'c-other';
+}
+
+function title(domain) {
+  return domain[0].toUpperCase() + domain.slice(1);
+}
+
 function card(c, clashing) {
-  const box = el('div', `card ${c.side} ${c.kind}${clashing ? ' clashing' : ''}${c.start ? '' : ' unknown'}`);
+  const box = el('div', `card ${color(c.domain)} ${c.kind}${c.start ? '' : ' unknown'}`);
   box.append(el('b', '', c.what));
-  // The start is beside the card, on the line of time.
-  const rest = !c.start ? 'Time unknown' : c.kind === 'task' ? 'Due' : c.end && `until ${clock(c.end)}`;
+  // The start is on the line of time. Cards that share a row can start at different times.
+  const rest = clashing || !c.start ? when(c) : c.kind === 'task' ? 'Due' : c.end && `Until ${clock(c.end)}`;
   if (rest) box.append(el('small', '', rest));
-  if (c.waiting) box.append(el('small', 'waiting', `${c.waiting} is waiting`));
+  if (c.waiting) box.append(el('small', '', `${c.waiting} is waiting`));
+  box.append(el('small', 'domain', title(c.domain)));
   return box;
 }
 
-// Work on the left, family on the right, the time between them. Two sides that clash share a row.
+// One line of time for the whole day. Commitments that clash, directly or through another, share a row.
 function timeline(commitments, clashes) {
-  const done = new Set(), clashing = new Set(clashes.flat());
+  const done = new Set();
   return commitments.map((c, i) => {
     if (done.has(i)) return null;
-    const pair = clashes.find(p => p.includes(i)), other = pair && pair[pair[0] === i ? 1 : 0];
     const row = [i];
-    if (pair && !done.has(other) && commitments[other].side !== c.side) row.push(other);
+    for (const n of row) for (const pair of clashes) if (pair.includes(n))
+      row.push(...pair.filter(other => !row.includes(other)));
     row.forEach(n => done.add(n));
-    const line = el('li', clashing.has(i) ? 'clashing' : '');
-    const time = el('span', 'time', c.start ? clock(c.start) : '?');
+    const line = el('li', row.length > 1 ? 'clashing' : '');
+    const time = el('span', 'time', c.start ? clock(c.start) : '?'), cards = el('div', 'cards');
     if (!c.start) time.setAttribute('aria-hidden', 'true');
-    line.append(time, ...row.map(n => card(commitments[n], clashing.has(n))));
+    cards.append(...row.map(n => card(commitments[n], row.length > 1)));
+    line.append(time, cards);
     return line;
   }).filter(Boolean);
+}
+
+function legend(commitments) {
+  const used = new Set(commitments.map(c => c.domain));
+  return [...domains, 'other'].filter(d => used.has(d)).map(d => el('li', color(d), title(d)));
 }
 
 function memory(c, open) {
   const box = el('details');
   box.open = open;
   box.append(el('summary', '', c.what), ...c.passages.map(p => {
-    const item = el('div', 'passage ' + p.side);
+    const item = el('div', 'passage ' + (p.domain === 'correction' ? 'correction' : color(p.domain)));
     item.append(el('p', '', p.text), el('small', '', `${p.title} (${p.source})`));
     return item;
   }));
@@ -112,7 +128,7 @@ function show(prep) {
     : 'No clash between the times I know' + (unknown.length ? `, but ${unknown.length} time${unknown.length > 1 ? 's are' : ' is'} missing.` : '.');
   $('verdict').hidden = !$('verdict').textContent;
   $('timeline').replaceChildren(...timeline(commitments, clashes));
-  document.querySelector('.sides').hidden = !commitments.length;
+  $('legend').replaceChildren(...legend(commitments));
   $('notices').replaceChildren(
     ...unknown.map(c => el('li', '', `I don't know the time of “${c.what}”, so I can't check it for clashes. If you know it, tell me under “Put something right”.`)),
     ...commitments.filter(c => c.unconfirmed).map(c => el('li', '', `${c.unconfirmed} for “${c.what}” is not in your stored words, so I left it out.`)),
@@ -155,6 +171,7 @@ async function prep(day) {
 
 async function showStart() {
   const start = await call('/api/start');
+  domains = start.domains;
   if (!$('days').children.length) $('days').append(...start.days.map((day, i) => {
     const label = el('label'), input = el('input');
     Object.assign(input, {type: 'radio', name: 'day', value: day.date, checked: i === 1});

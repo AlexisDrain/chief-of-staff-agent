@@ -99,7 +99,7 @@ class CheckTest(unittest.TestCase):
         quotes = ["Yes, I've got choir practice on Thursday.", "Choir is at 4pm"]
         [commitment], _ = check([found(start="16:00", end="", quotes=quotes)], THURSDAY, saved)
         self.assertEqual(commitment.start, time(16))
-        self.assertEqual([p.side for p in commitment.passages], ["family", "correction"])
+        self.assertEqual([p.domain for p in commitment.passages], ["family", "correction"])
 
 
 class ReadingTest(unittest.TestCase):
