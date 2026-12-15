@@ -1,0 +1,9 @@
+Yes, push it
+
+---
+
+Can you add a way to add new agendas? For example, I want to say "pick up my child at 10 pm tomorrow." If the functionality is already here, can you make it more obvious?
+
+---
+
+Can you write a MCP or API so I could use the app from my generic calendar app or messaging app?
