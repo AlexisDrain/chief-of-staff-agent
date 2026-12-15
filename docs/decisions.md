@@ -149,3 +149,4 @@ The entries below are from the coding coach. The first two still apply to this a
 - **Changed:** code finds each task due at an event's start, or inside an event with a known end,
   and the page, the MCP tool and the calendar file give a heads-up. It is not a clash: no red, no
   draft, and the graph is unchanged.
+  Checkpoint `01M9Y067HCHQDY3S0WX4FAKA59`.
