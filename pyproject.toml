@@ -1,7 +1,7 @@
 [project]
-name = "pattern-coach"
+name = "chief-of-staff"
 version = "0.1.0"
-description = "A coding-practice tutor that remembers your habits. Memory by Cognee."
+description = "One memory for work and family that catches the clashes between them. Memory by Cognee."
 readme = "README.md"
 requires-python = ">=3.12,<3.13"
 dependencies = ["cognee==1.6.13"]

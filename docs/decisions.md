@@ -3,6 +3,66 @@
 What was tried, what was learned and what changed. Checkpoint IDs can be opened with
 `entire checkpoint explain <id>`.
 
+Entire linked the first three Chief of Staff commits (`982375c`, `5f4d3c3`, `4406d9d`) to a
+Pattern Coach session that was open at the same time. The session that made them is in checkpoint
+`01M9XRYEWBWJYKWBYZ6MGX2W3Y`, so the entries below name that one.
+
+## Switch from a coding coach to a Chief of Staff (2026-12-15)
+
+- **Tried:** Pattern Coach, a coding tutor that recalls a learner's attempts. It had a working
+  memory core and a page. It continues in its own repo,
+  [pattern-coach](https://github.com/AlexisDrain/pattern-coach).
+- **Learned:** the memory core did not depend on the subject. Loading two sources, saving something
+  new and recalling it in a new process carried over. The [one-pager](chief-of-staff-one-pager.md)
+  describes a moment where the answer needs two sources and a correction together, and without
+  memory there is no clash to find.
+- **Changed:** this repo became the Chief of Staff, narrowed to one moment: prepare a day and catch
+  a clash between work and family. The coach's data and prototype were removed here, and the app
+  uses its own memory folder. Checkpoint `01M9XRYEWBWJYKWBYZ6MGX2W3Y`.
+
+## Let code find the clash, not the model (2026-12-15)
+
+- **Tried:** the model lists commitments with exact quotes. Code looks each quote up in the stored
+  text and accepts a time only if the quote contains it.
+- **Learned:** the first real run after the correction still reported no clash. Cognee had recalled
+  the correction, but our check refused its time and said nothing about it. The likely cause is
+  that the model copied "Correction from me:" in front of the words. Our check did not expect that.
+- **Changed:** quotes may include the speaker, and the app now says when it refuses a time. The
+  clash was found in every run since then. Checkpoint `01M9XRYEWBWJYKWBYZ6MGX2W3Y`.
+
+## Make the live demo faster (2026-12-15)
+
+- **Tried:** each step in a new process, with the model's default effort. A prep took 19 to 21
+  seconds, and 26 to 39 with a draft.
+- **Learned:** about half of a prep was opening the memory. With memory open, low effort found the
+  same commitments and the same clash in about 7 seconds instead of 9 to 12 (two runs of each).
+- **Changed:** the page opens the memory before it starts, recall uses low effort, and the clash is
+  shown before the draft is written. Checkpoint `01M9XRYEWBWJYKWBYZ6MGX2W3Y`.
+
+## Put sources and the message on the agenda itself (2026-12-15)
+
+- **Tried:** work and family in two lanes beside one line of time, with the stored words in a
+  separate list further down.
+- **Learned:** two lanes leave no place for a third part of life. Our teammate could not see which
+  agenda item the stored words and the message belonged to.
+- **Changed:** there is one line of time, and each source's part of life has its own color. A card
+  opens its own stored words. A clash is open from the start, with both sources and the message.
+- **Also tried:** time running left to right on desktop. Cards of different heights looked uneven, so
+  the day runs top to bottom on every screen.
+
+## Open the same memory to Cognee's MCP server (2026-12-15)
+
+- **Tried:** only our own MCP server, which asks the running page.
+- **Learned:** Cognee's official server can open our memory folder too. Over standard input it hung
+  for a minute on Windows, until its databases ran inside the server process. It also saves to
+  Cognee's default dataset, while we used one with our own name.
+- **Changed:** we use the default dataset, and `cognee-mcp` starts the official server with our
+  settings. An item saved there has no date stamp or domain, so it counts as told by the user. In a
+  real run, a dentist visit saved that way clashed with Friday's team lunch. Our own server stays,
+  because only it returns checked times and clashes.
+
+The entries below are from the coding coach. The first two still apply to this app.
+
 ## Give each question its own session (2026-12-15)
 
 - **Tried:** `ask` called Cognee's `recall` without a session ID. Checkpoint `01M9XM458KG55B8FAWVSC2AD1F`.
@@ -21,7 +81,8 @@ What was tried, what was learned and what changed. Checkpoint IDs can be opened 
   answer format Cognee asked for ("'discriminator' is not supported"). Answers still came back,
   so only a vague LiteLLM notice showed.
 - **Changed:** `AUTO_FEEDBACK` is off, and the learner's feedback is saved with
-  `record feedback`. Checkpoint `01M9XMHZ2WEXFP0Q25CCEJPFFE`.
+  `record feedback`
+  (in this app: `correct`). Checkpoint `01M9XMHZ2WEXFP0Q25CCEJPFFE`.
 
 ## Name attempts instead of counting them (2026-12-15)
 
@@ -30,3 +91,13 @@ What was tried, what was learned and what changed. Checkpoint IDs can be opened 
   data has three.
 - **Changed:** the prompt asks for attempts by name, not totals. The answers checked since then
   gave no totals, but a prompt does not guarantee it. Checkpoint `01M9XMHZ2WEXFP0Q25CCEJPFFE`.
+
+## Show what the answer names, not only what Cognee cites (2026-12-15)
+
+- **Tried:** the page listed only the stored items Cognee gave as evidence for an answer.
+  Checkpoint `01M9XQRC1G7SBZ3R1ZKV4AT7MZ`.
+- **Learned:** Cognee picks at most five items, by the words they share with the answer. With six
+  items stored, an answer used the learner's feedback ("drawings help") and the list left it out.
+  Every recorded attempt is one more item, so more would go missing over time.
+- **Changed:** a stored attempt or topic note is also shown when the answer names its title.
+  Feedback has no title to look for, so it can still be missing from the list.

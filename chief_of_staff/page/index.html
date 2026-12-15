@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Chief of Staff</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="/style.css">
+<script src="/app.js" defer></script>
+</head>
+<body>
+<main>
+  <header><h1>Chief of Staff</h1><button type="button" id="theme"></button></header>
+
+  <div id="picker" role="dialog" aria-label="Choose a day" hidden>
+    <div id="monthBar">
+      <button type="button" class="arrow" id="monthBefore" aria-label="The month before">‹</button>
+      <b id="monthName" aria-live="polite"></b>
+      <button type="button" class="arrow" id="monthAfter" aria-label="The month after">›</button>
+    </div>
+    <div id="weekdays" aria-hidden="true"><span>Sun</span><span>Mon</span><span>Tue</span><span>Wed</span><span>Thu</span><span>Fri</span><span>Sat</span></div>
+    <div id="month"></div>
+    <div id="peek"></div>
+  </div>
+
+  <form id="prepForm">
+    <div id="date">
+      <button type="button" class="arrow" id="before" aria-label="The day before">‹</button>
+      <div>
+        <h2 id="dayName" aria-live="polite"></h2>
+        <button type="button" id="dateText" aria-haspopup="dialog" aria-expanded="false"></button>
+      </div>
+      <button type="button" class="arrow" id="after" aria-label="The day after">›</button>
+    </div>
+    <button class="main" type="submit" id="prep">Prep me</button>
+    <p class="status" id="prepStatus" role="status"></p>
+  </form>
+
+  <div id="result" hidden>
+    <section class="box" id="clash" aria-labelledby="clashTitle">
+      <h2 id="clashTitle">You can't be in both places</h2>
+      <div id="clashes"></div>
+      <button type="button" id="goToClash">Show the sources and a message</button>
+    </section>
+
+    <section class="box" aria-labelledby="dayTitle">
+      <div class="title"><h2 id="dayTitle">Agenda</h2><button type="button" id="addHere">+ Add</button></div>
+      <a id="calendar" download>Save this day to my calendar</a>
+      <p id="verdict"></p>
+      <ul id="legend" aria-hidden="true"></ul>
+      <ol id="timeline"></ol>
+      <ul id="notices"></ul>
+    </section>
+
+    <!-- Moves into the clash it is about, see show() in app.js. -->
+    <div id="draftBox" hidden>
+      <h3>Suggested message</h3>
+      <p class="status" id="draftStatus" role="status"></p>
+      <div id="draft" hidden>
+        <p id="to"></p>
+        <blockquote id="message"></blockquote>
+        <p class="warn" id="draftWarning" hidden></p>
+        <button type="button" id="copy">Copy message</button>
+        <button type="button" id="share" hidden>Share…</button>
+        <p class="note">Nothing is sent until you send it.</p>
+      </div>
+    </div>
+  </div>
+
+  <section class="box" id="correct" aria-labelledby="correctTitle">
+    <h2 id="correctTitle">Add something</h2>
+    <div class="halves">
+    <form id="correctForm">
+      <label for="text">Something new, or a correction to what I know. Say which day and time.</label>
+      <textarea id="text" rows="2" required placeholder="Pick up my child at 10 pm tomorrow"></textarea>
+      <button class="main" type="submit">Add to memory</button>
+      <p class="status" id="correctStatus" role="status"></p>
+    </form>
+    <div id="told" hidden><h3>What you told me</h3><ul id="corrections"></ul></div>
+    </div>
+  </section>
+</main>
+</body>
+</html>
