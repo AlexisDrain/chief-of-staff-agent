@@ -12,22 +12,23 @@
 <main>
   <header><h1>Chief of Staff</h1><button type="button" id="theme"></button></header>
 
+  <div id="picker" role="dialog" aria-label="Choose a day" hidden>
+    <div id="monthBar">
+      <button type="button" class="arrow" id="monthBefore" aria-label="The month before">‹</button>
+      <b id="monthName" aria-live="polite"></b>
+      <button type="button" class="arrow" id="monthAfter" aria-label="The month after">›</button>
+    </div>
+    <div id="weekdays" aria-hidden="true"><span>Sun</span><span>Mon</span><span>Tue</span><span>Wed</span><span>Thu</span><span>Fri</span><span>Sat</span></div>
+    <div id="month"></div>
+    <div id="peek"></div>
+  </div>
+
   <form id="prepForm">
     <div id="date">
       <button type="button" class="arrow" id="before" aria-label="The day before">‹</button>
       <div>
         <h2 id="dayName" aria-live="polite"></h2>
         <button type="button" id="dateText" aria-haspopup="dialog" aria-expanded="false"></button>
-        <div id="picker" role="dialog" aria-label="Choose a day" hidden>
-          <div id="monthBar">
-            <button type="button" class="arrow" id="monthBefore" aria-label="The month before">‹</button>
-            <b id="monthName" aria-live="polite"></b>
-            <button type="button" class="arrow" id="monthAfter" aria-label="The month after">›</button>
-          </div>
-          <div id="weekdays" aria-hidden="true"><span>Sun</span><span>Mon</span><span>Tue</span><span>Wed</span><span>Thu</span><span>Fri</span><span>Sat</span></div>
-          <div id="month"></div>
-          <div id="peek"></div>
-        </div>
       </div>
       <button type="button" class="arrow" id="after" aria-label="The day after">›</button>
     </div>

@@ -1,6 +1,7 @@
 // Shows what the server recalled. All text is added with textContent, so it can't run as HTML.
 const $ = id => document.getElementById(id);
 const draftBox = $('draftBox');
+const wide = matchMedia('(min-width:900px)');  // the same width as in style.css
 const clashDays = new Set();  // days prepared on this page that had a clash
 let working = false, domains = [], today = '', month = '', dated = {}, weekly = {}, shown = null;  // shown: the day on the page, {date, name}
 
@@ -34,9 +35,9 @@ async function call(path, body) {
 async function work(box, text, task) {
   if (working) return false;
   working = true;
-  const buttons = document.querySelectorAll('button:not(.card, #theme)'), start = Date.now();
+  const buttons = () => document.querySelectorAll('button:not(.card, #theme)'), start = Date.now();
   const seconds = () => `${Math.round((Date.now() - start) / 1000)} s`;
-  buttons.forEach(b => b.disabled = true);
+  buttons().forEach(b => b.disabled = true);
   // Screen readers skip the clock, or they would read every second aloud.
   const clock = el('span');
   clock.setAttribute('aria-hidden', 'true');
@@ -52,7 +53,7 @@ async function work(box, text, task) {
     return false;
   } finally {
     clearInterval(timer);
-    buttons.forEach(b => b.disabled = false);
+    buttons().forEach(b => b.disabled = false);
     working = false;
   }
 }
@@ -181,6 +182,7 @@ async function prep() {
     show(found);
     clash = found.clashes.length > 0;
     if (clash) clashDays.add(day.date); else clashDays.delete(day.date);
+    refresh();
     return 'Recalled';
   });
   if (!ready || !clash) return;
@@ -208,6 +210,7 @@ async function showStart() {
   }));
   $('told').hidden = !start.corrections.length;
   if (!shown) choose(later(today, 1));
+  if (wide.matches) pick(true, false); else refresh();
 }
 
 // A date such as 2026-12-31, some days later. Noon keeps clock changes from moving the day.
@@ -244,6 +247,7 @@ function drawMonth(date) {
   $('month').replaceChildren(...Array.from({length: 42}, (_, i) => {
     const day = later(first, i), box = el('button', '', String(+day.slice(8))), dots = el('span', 'dots');
     box.type = 'button';
+    box.disabled = working;
     box.dataset.date = day;
     box.classList.toggle('away', day.slice(0, 7) !== month.slice(0, 7));
     box.classList.toggle('today', day === today);
@@ -259,11 +263,20 @@ function drawMonth(date) {
   }));
 }
 
+// Draws the calendar again when it is on screen: the day or what is known about it has changed.
+function refresh() {
+  if ($('picker').hidden) return;
+  drawMonth(shown.date);
+  peek(shown.date);
+}
+
+// Opens or closes the calendar below the date. On a wide screen it is always open.
 function pick(on, focus = true) {
-  $('picker').hidden = !on;
-  $('dateText').setAttribute('aria-expanded', on);
-  if (on) { drawMonth(shown.date); peek(shown.date); }
-  if (focus) (on ? document.querySelector('#month .chosen') : $('dateText')).focus();
+  $('picker').hidden = !on && !wide.matches;
+  $('dateText').setAttribute('aria-expanded', !$('picker').hidden);
+  $('picker').style.top = wide.matches ? '' : `${$('dateText').getBoundingClientRect().bottom - document.querySelector('main').getBoundingClientRect().top + 6}px`;
+  refresh();
+  if (focus) (!$('picker').hidden ? document.querySelector('#month .chosen') : $('dateText')).focus();
 }
 
 // Goes to a day. What was recalled for another day leaves the page.
@@ -276,6 +289,7 @@ function choose(date) {
   $('prep').textContent = `Prep me for ${shown.name}`;
   $('result').hidden = true;
   status($('prepStatus'), '', '');
+  refresh();
 }
 
 $('goToClash').onclick = () => {
@@ -291,7 +305,9 @@ $('addHere').onclick = () => {
 };
 $('before').onclick = () => choose(later(shown.date, -1));
 $('after').onclick = () => choose(later(shown.date, 1));
-$('dateText').onclick = () => pick($('picker').hidden);
+$('dateText').onclick = () => pick(wide.matches || $('picker').hidden);
+$('month').onmouseleave = () => peek(shown.date);
+wide.onchange = () => pick(false, false);
 $('monthBefore').onclick = () => drawMonth(later(month, -1));
 $('monthAfter').onclick = () => drawMonth(later(month, 31));
 $('picker').onkeydown = event => {
@@ -305,7 +321,7 @@ $('picker').onkeydown = event => {
   document.querySelector(`#month [data-date="${to}"]`).focus();
 };
 document.addEventListener('pointerdown', event => {
-  if (!$('picker').hidden && !$('date').contains(event.target)) pick(false, false);
+  if (!wide.matches && !$('picker').hidden && !$('picker').contains(event.target) && event.target !== $('dateText')) pick(false, false);
 });
 $('prepForm').onsubmit = event => {
   event.preventDefault();

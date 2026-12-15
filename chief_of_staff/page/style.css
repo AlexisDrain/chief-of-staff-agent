@@ -27,12 +27,12 @@ button.main:hover:enabled{background:color-mix(in srgb,var(--main) 85%,var(--car
 #date{display:flex;justify-content:space-between;align-items:center;margin-bottom:14px}
 #date h2{font-size:27px}
 .arrow{width:48px;height:48px;padding:0 0 4px;border-color:transparent;background:none;font-size:30px;font-weight:400;line-height:1}
-#date>div{position:relative}
+main{position:relative}
 #dateText{min-height:36px;margin-top:2px;padding:4px 10px;border-color:transparent;border-radius:8px;background:none;color:var(--soft);font-weight:400}
 #dateText:hover{color:var(--ink)}
 #dateText::after{content:"▾";margin-left:8px}
 /* A month, with up to three dots for how much memory says about a day. */
-#picker{position:absolute;z-index:1;top:calc(100% + 6px);left:50%;width:min(348px,calc(100vw - 24px));padding:10px 14px 14px;transform:translateX(-50%);background:var(--card);border:1px solid var(--line);border-radius:16px;box-shadow:0 12px 40px #0007}
+#picker{position:absolute;z-index:1;left:50%;width:min(348px,calc(100vw - 24px));padding:10px 14px 14px;transform:translateX(-50%);background:var(--card);border:1px solid var(--line);border-radius:16px;box-shadow:0 12px 40px #0007}
 #monthBar{display:flex;justify-content:space-between;align-items:center}
 #weekdays,#month{display:grid;grid-template-columns:repeat(7,1fr)}
 #weekdays{margin-bottom:4px;font-size:13px;color:var(--soft)}
@@ -108,9 +108,13 @@ textarea{display:block;width:100%;margin-bottom:10px;padding:10px 12px;backgroun
 
 @media(min-width:600px){:root{--pad:22px}main{padding:22px 24px 44px}}
 
-/* Desktop: the same page, wider, with what you can add beside what you added before. */
+/* Desktop: the calendar stays open beside the day. */
 @media(min-width:900px){
-main{max-width:880px}
+main{max-width:1240px;display:grid;grid-template-columns:348px minmax(0,1fr);grid-template-rows:auto auto auto 1fr;column-gap:24px}
+main>*{grid-column:2}
+header{grid-column:1/-1}
+#picker{position:sticky;top:22px;left:auto;grid-column:1;grid-row:2/5;align-self:start;width:auto;margin-top:14px;transform:none;box-shadow:none}
+#dateText::after{content:none}
 #prep{width:auto;min-width:300px}
 .slot{grid-template-columns:96px minmax(0,1fr)}
 .panel{padding-left:96px}
