@@ -1,0 +1,44 @@
+Background (from the session that started this one):
+Pattern Coach is a coding-practice tutor for the Agentic AI Hackathon 2.0, Track 2 (Persistent Personal Agent). Submissions close today, 2026-12-15, at 4:30 PM Pacific, and it was about 12:20 PM when this was written, so a small working page beats a large unfinished one. Judging: Cognee 25%, technical 25%, impact 20%, use of Entire 15%, demo 10%, security 5%. Memory must be load-bearing: runtime recall, nothing hard-coded, and it must survive a fresh start.
+
+The memory core is merged into `main` (pull request 3): `load`, `ask` and `record` commands using Cognee 1.6.13, with Claude Opus 5.5 as the model and local fastembed embeddings. It was reported to pass a restart test with the real key. `.env` is already set up on this PC. Cognee needs `PYTHONUTF8=1` on Windows.
+
+Known weak points: totals in answers can be wrong, and `ask` lists most stored items as sources because there is little data. Snyk found 0 issues in our own code; the package issues all come through Cognee and can't be removed (tested: Cognee won't start without `dlt`), so don't spend time on that.
+
+The repository https://github.com/AlexisDrain/chief-of-staff-agent is public, and so are Entire checkpoints, which include prompts and transcripts. Use sample data only and mention nothing private. The user has a hackathon partner with write access who may also push, so fetch before every push and never force-push. Git commits already use the user's GitHub no-reply address; keep it. Another session owns planning, the Snyk rescan and the project summary, so leave those alone.
+
+Task:
+Build the first version of Pattern Coach's web page on top of the memory code that is already on `main`.
+
+**First**
+1. Run `entire status` and confirm it is enabled and tracking this session. If not, stop and tell the user.
+2. Run `git fetch`. If a remote branch such as `web-ui` already has web work from the partner, stop and tell the user before building anything.
+3. Create branch `web-ui` from up-to-date `main`.
+4. Read `README.md`, `docs/decisions.md`, `pattern_coach/memory.py`, `pattern_coach/__main__.py`, `data/`, and `prototype/coding-tutor.html`.
+
+**Build: three things, in this order**
+1. Ask "What should I practice next, and why?" (and free-form questions), answered by the existing recall function.
+2. Show the answer together with the stored attempts and notes behind it, so the memory is visible.
+3. Record a new attempt (problem, topic, outcome, what went wrong), saved through the existing record function, so a later question can use it, including after the server restarts.
+
+Use `prototype/coding-tutor.html` as the visual guide (dark mode, layout). Its coaching text and sample history are scripted, so none of that may appear as if it were real. Commit and checkpoint a working version of these three before adding anything else. Only then, if time allows, add the skill map, calculated from stored attempts.
+
+**Rules**
+- Reuse `pattern_coach/memory.py`; don't duplicate its logic. Nothing about the learner or the advice may be hard-coded.
+- Add no new direct dependency without asking. Check whether a web framework already installed through Cognee will do, otherwise use the standard library. Each added package can lower the Snyk result.
+- Listen on `127.0.0.1` only. Never run learner code on the server; if code running is added, keep it in the browser. Escape all model and user text shown on the page, limit input sizes, and return plain error messages without stack traces or settings.
+- Never print, read out or commit `.env` or the API key. The real Claude Opus model is paid, so make few real calls and use a stub for layout work. Cognee reads `.env` over shell variables.
+- Keep the one-session-per-question fix and `AUTO_FEEDBACK` off, as `docs/decisions.md` explains. Answers take a while, so show a clear waiting state and prevent double submits.
+- Don't copy LeetCode problem text. Titles, links or original wording only.
+- Don't reset or delete `.memory/` without asking.
+
+**Done means**
+- One documented command starts the page, and `README.md` explains it.
+- You checked it in a browser with the real memory: ask, record a new attempt, stop the server, start it again, ask again, and the new attempt is recalled. Report real output, including failures. Also check a narrow window and the browser console.
+- A few small automated tests run without a key or network, covering input checks, escaping and error handling.
+- Work is committed in small steps so Entire saves checkpoints. Add a tried, learned, changed entry to `docs/decisions.md` only if something real was learned.
+- Before the first push, show the user what the new commits and checkpoints would make public and ask for their go-ahead in this session. Then open a pull request into `main`. Don't merge it, and don't push to `main` directly, which Entire's remote refuses.
+
+Report early, as soon as the first three features work, so the user can try the page.
+
+Shared notes folder for this group of sessions (outside the repo; read siblings' notes there, leave hand-over notes or large findings there instead of pasting them into messages): C:\Users\alexi\AppData\Local\Claude-Data\claude_pzs8sxrjxfjjc\side-session-notes\local_f2e5a1db-60e8-4cad-99af-fc5a183937cd
