@@ -47,7 +47,28 @@ svg .used rect{fill:var(--mark);stroke-width:2}
 svg line{stroke:var(--soft);stroke-width:1.5} svg line.used{stroke:var(--ink);stroke-width:3}
 svg text{font-size:12px;fill:var(--ink);text-anchor:middle;dominant-baseline:central}
 svg .used text{fill:var(--onmark)}
-@media(max-width:900px){main{grid-template-columns:minmax(0,1fr);padding:12px}header,.notice{padding-left:14px;padding-right:14px}}
+nav{display:flex;gap:8px;padding:14px 24px 0;max-width:1360px;margin:0 auto}
+nav button[aria-pressed=true]{background:var(--ink);border-color:var(--ink);color:var(--deep)}
+[hidden]{display:none!important}
+#mapView{display:grid;gap:16px;padding:16px 24px;max-width:1360px;margin:0 auto}
+#recs{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px}
+.rec{border:1px solid var(--line);border-radius:10px;padding:12px 14px;display:flex;flex-direction:column;align-items:flex-start;gap:6px}
+.rec b{font-size:16px}.rec p{margin:0;color:var(--soft);flex:1}
+.lower{display:grid;grid-template-columns:minmax(0,2.4fr) minmax(280px,1fr);gap:16px;align-items:start}
+.scroll{overflow-x:auto}.scroll svg{min-width:740px}
+#map g{cursor:pointer}#map rect{stroke-width:2}
+#map text{font-size:14px;font-weight:600}#map text.st{font-size:12px;font-weight:400}
+#map .strong rect{fill:#12402f;stroke:var(--ok)}#map .weak rect{fill:#4d211d;stroke:var(--bad)}#map .learning rect{fill:#453c14;stroke:var(--mark)}
+#map g:focus-visible{outline:none}#map g:focus-visible rect,#map .sel rect{stroke:var(--ink);stroke-width:4}
+#map path{fill:none;stroke:var(--line);stroke-width:2}#map path.on{stroke:var(--ink);stroke-width:3}
+.prob{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 10px;padding:8px 0;border-top:1px solid var(--line)}
+.prob small{color:var(--soft)}a{color:var(--focus)}
+.prob button,.rec button{padding:4px 10px}
+h3{font:600 15px/1.4 Bahnschrift,"Segoe UI",sans-serif;margin:14px 0 4px}
+dl{margin:0 0 12px}dl div{background:var(--bg);border-radius:8px;padding:8px 12px;margin-bottom:8px}
+dt{font:14px/1.5 "Cascadia Code",Consolas,monospace}dd{margin:2px 0 0;color:var(--soft)}
+.rules{margin:0 0 12px;padding-left:20px;color:var(--soft)}
+@media(max-width:900px){main,.lower{grid-template-columns:minmax(0,1fr)}main,#mapView{padding:12px}header,.notice{padding-left:14px;padding-right:14px}}
 </style>
 </head>
 <body>
@@ -56,11 +77,19 @@ svg .used text{fill:var(--onmark)}
   <label><input type="checkbox" id="mem" checked> Memory on</label>
   <button id="restart">Restart app</button><button id="reset">Reset story</button>
 </header>
-<div class="notice">Prototype: your code really runs and is tested. The coaching is scripted, and memory isn't connected to Cognee yet.</div>
-<main>
+<div class="notice">Prototype: your code really runs and is tested. The coaching is scripted, and memory isn't connected to Cognee yet. The starting history is a made-up sample.</div>
+<nav aria-label="View"><button id="goMap">Skill map</button><button id="goPractice">Practice</button></nav>
+<div id="mapView">
+  <section aria-label="Suggestions"><h2>What to work on next</h2><div id="recs"></div></section>
+  <div class="lower">
+    <section aria-label="Skill map"><h2>Your skill map</h2><p class="empty">Each topic builds on the ones to its left. Select one to see your history and problems.</p><div class="scroll" id="map"></div></section>
+    <section aria-label="Topic" id="topic" aria-live="polite"></section>
+  </div>
+</div>
+<main id="practiceView">
   <div class="col"><section aria-label="Problem">
     <div class="row" id="tabs"></div>
-    <h2 id="title"></h2><p id="text"></p><pre id="sample"></pre>
+    <h2 id="title"></h2><p id="text"></p><h3>Examples</h3><dl id="sample"></dl><h3>Rules</h3><ul class="rules" id="rules"></ul>
     <textarea id="code" aria-label="Your JavaScript solution" spellcheck="false"></textarea>
     <div class="row"><button class="main" id="run">Run tests</button><button id="slow">Fill in a slow attempt</button><button id="fast">Fill in a fast attempt</button></div>
     <div id="results" aria-live="polite"></div>
@@ -74,24 +103,30 @@ svg .used text{fill:var(--onmark)}
 const $ = id => document.getElementById(id);
 const P = {
   pair:{ name:'Pair that hits the target', pattern:'lookup', sig:'function solve(nums, target) {\n  \n}',
-    text:'Find two different positions whose numbers add up to the target. Return both positions. Exactly one pair works.',
-    sample:'solve([4, 9, 6], 10)  →  [0, 2]',
+    topic:'hash',
+    text:'You get a list of whole numbers, nums, and a number, target. Two of the numbers in the list add up to target. Return the positions of those two numbers, counting from 0.',
+    ex:[['nums = [4, 9, 6], target = 10  →  [0, 2]','4 is at position 0 and 6 is at position 2, and 4 + 6 = 10.'],['nums = [3, 2, 4], target = 6  →  [1, 2]','3 + 3 is also 6, but there is only one 3, and you cannot use it twice.']],
+    rules:['Exactly one pair works, and you can return its positions in either order.','The list has 2 to 120,000 numbers. Some may be negative.','Your code must finish within 2 seconds.'],
     slow:'function solve(nums, target) {\n  for (let i = 0; i < nums.length; i++) {\n    for (let j = i + 1; j < nums.length; j++) {\n      if (nums[i] + nums[j] === target) return [i, j];\n    }\n  }\n}',
     fast:'function solve(nums, target) {\n  const seen = new Map();\n  for (let i = 0; i < nums.length; i++) {\n    const need = target - nums[i];\n    if (seen.has(need)) return [seen.get(need), i];\n    seen.set(nums[i], i);\n  }\n}',
     question:'Stand on one number. What exact number would complete the pair, and where could you look it up?',
     example:'Numbers 4, 9, 6 with target 10.\nAt 4, I need 6. Not seen yet, so I note 4.\nAt 9, I need 1. Not seen yet, so I note 9.\nAt 6, I need 4. I noted that already. Done in one pass.',
     outline:'Keep a map of number → position.\nFor each number: if the map has target − number, return both positions.\nOtherwise, add this number to the map.' },
   stretch:{ name:'Count the stretches', pattern:'lookup', sig:'function solve(nums, k) {\n  \n}',
-    text:'Count how many unbroken stretches of the list add up to exactly k. Numbers can be negative.',
-    sample:'solve([2, 3, 1], 4)  →  1    (the stretch 3, 1)',
+    topic:'hash',
+    text:'You get a list of whole numbers, nums, and a number, k. A stretch is one or more numbers sitting next to each other in the list. Return how many stretches add up to exactly k.',
+    ex:[['nums = [2, 3, 1], k = 4  →  1','Only the stretch 3, 1 adds up to 4.'],['nums = [1, 1, 1], k = 2  →  2','The first two 1s are one stretch, and the last two are another. Stretches can overlap.'],['nums = [3, -3, 3], k = 3  →  3','The first 3, the last 3, and the whole list each add up to 3.']],
+    rules:['The list has 1 to 120,000 numbers. Some may be negative.','Stretches at different positions count separately, even if their numbers match.','Your code must finish within 2 seconds.'],
     slow:'function solve(nums, k) {\n  let count = 0;\n  for (let i = 0; i < nums.length; i++) {\n    let sum = 0;\n    for (let j = i; j < nums.length; j++) {\n      sum += nums[j];\n      if (sum === k) count++;\n    }\n  }\n  return count;\n}',
     fast:'function solve(nums, k) {\n  const totals = new Map([[0, 1]]);\n  let total = 0, count = 0;\n  for (const n of nums) {\n    total += n;\n    count += totals.get(total - k) || 0;\n    totals.set(total, (totals.get(total) || 0) + 1);\n  }\n  return count;\n}',
     question:'Say the running total is 12 and you want a stretch of 5. Which earlier running total are you hoping to have seen?',
     example:'Numbers 2, 3, 1 with k = 4.\nRunning totals: 0, 2, 5, 6.\nAt 6, I need an earlier total of 2. Seen once, so that is one stretch: 3, 1.',
     outline:'Keep a map of running total → times seen, starting with 0 seen once.\nFor each number: add it to the total, then add map[total − k] to the answer.\nThen record this total in the map.' },
   repeat:{ name:'Longest run without repeats', pattern:'window', sig:'function solve(word) {\n  \n}',
-    text:'Find the length of the longest unbroken run of characters in which nothing repeats.',
-    sample:'solve("abcab")  →  3',
+    topic:'slide',
+    text:'You get some text, word. Find the longest run of neighboring characters in which no character appears twice. Return how many characters are in that run.',
+    ex:[['word = "abcab"  →  3','"abc" has no repeats. Adding the next "a" would repeat one.'],['word = "zzzz"  →  1','Any run of two or more would repeat "z".'],['word = "abba"  →  2','"ab" and "ba" both work, and nothing longer does.']],
+    rules:['The text has 1 to 60,000 characters.','The characters must be next to each other. You cannot skip any.','Your code must finish within 2 seconds.'],
     slow:'function solve(word) {\n  let best = 0;\n  for (let i = 0; i < word.length; i++) {\n    const seen = new Set();\n    for (let j = i; j < word.length; j++) {\n      if (seen.has(word[j])) break;\n      seen.add(word[j]);\n      best = Math.max(best, seen.size);\n    }\n  }\n  return best;\n}',
     fast:'function solve(word) {\n  const last = new Map();\n  let start = 0, best = 0;\n  for (let i = 0; i < word.length; i++) {\n    if (last.has(word[i])) start = Math.max(start, last.get(word[i]) + 1);\n    last.set(word[i], i);\n    best = Math.max(best, i - start + 1);\n  }\n  return best;\n}',
     question:'When a character shows up again, which earlier position tells you where the run can restart?',
@@ -115,8 +150,77 @@ const WORKER = `onmessage = e => { const {code, id} = e.data, n = 120000, big = 
     postMessage({label: 'Large input', ok: norm(got) === norm(want), got: String(JSON.stringify(got)).slice(0,40), want: JSON.stringify(want)}); postMessage({done: true});
   } catch (err) { postMessage({error: String(err)}); } }`;
 
+// [title, difficulty, LeetCode slug] or [title, difficulty, null, local problem id]. Titles and links only, never LeetCode's text.
+const T = {
+  arrays:['Basics: arrays',20,215,[],[['Best Time to Buy and Sell Stock','Easy','best-time-to-buy-and-sell-stock'],['Product of Array Except Self','Medium','product-of-array-except-self'],['First Missing Positive','Hard','first-missing-positive']]],
+  hash:['Hash maps',220,15,['arrays'],[['Pair that hits the target','Easy',null,'pair'],['Count the stretches','Medium',null,'stretch'],['Longest Consecutive Sequence','Medium','longest-consecutive-sequence']]],
+  two:['Two pointers',220,110,['arrays'],[['Valid Palindrome','Easy','valid-palindrome'],['Container With Most Water','Medium','container-with-most-water'],['Trapping Rain Water','Hard','trapping-rain-water']]],
+  binary:['Binary search',220,205,['arrays'],[['Binary Search','Easy','binary-search'],['Search in Rotated Sorted Array','Medium','search-in-rotated-sorted-array'],['Median of Two Sorted Arrays','Hard','median-of-two-sorted-arrays']]],
+  stack:['Stacks',220,300,['arrays'],[['Valid Parentheses','Easy','valid-parentheses'],['Daily Temperatures','Medium','daily-temperatures'],['Largest Rectangle in Histogram','Hard','largest-rectangle-in-histogram']]],
+  recur:['Recursion',220,415,['arrays'],[['Fibonacci Number','Easy','fibonacci-number'],['Pow(x, n)','Medium','powx-n'],['Basic Calculator','Hard','basic-calculator']]],
+  slide:['Sliding window',420,60,['hash','two'],[['Maximum Average Subarray I','Easy','maximum-average-subarray-i'],['Longest run without repeats','Medium',null,'repeat'],['Minimum Window Substring','Hard','minimum-window-substring']]],
+  linked:['Linked lists',420,160,['two'],[['Reverse Linked List','Easy','reverse-linked-list'],['Reorder List','Medium','reorder-list'],['Merge k Sorted Lists','Hard','merge-k-sorted-lists']]],
+  trees:['Trees',420,350,['recur'],[['Maximum Depth of Binary Tree','Easy','maximum-depth-of-binary-tree'],['Validate Binary Search Tree','Medium','validate-binary-search-tree'],['Binary Tree Maximum Path Sum','Hard','binary-tree-maximum-path-sum']]],
+  back:['Backtracking',420,470,['recur'],[['Binary Watch','Easy','binary-watch'],['Subsets','Medium','subsets'],['N-Queens','Hard','n-queens']]],
+  heap:['Heaps',620,290,['trees'],[['Kth Largest Element in a Stream','Easy','kth-largest-element-in-a-stream'],['Top K Frequent Elements','Medium','top-k-frequent-elements'],['Find Median from Data Stream','Hard','find-median-from-data-stream']]],
+  graphs:['Graphs',620,385,['trees'],[['Flood Fill','Easy','flood-fill'],['Number of Islands','Medium','number-of-islands'],['Word Ladder','Hard','word-ladder']]],
+  dp:['Dynamic programming',620,480,['back'],[['Climbing Stairs','Easy','climbing-stairs'],['Coin Change','Medium','coin-change'],['Edit Distance','Hard','edit-distance']]],
+  greedy:['Greedy',820,290,['heap'],[['Assign Cookies','Easy','assign-cookies'],['Jump Game','Medium','jump-game'],['Candy','Hard','candy']]]
+};
+const SAMPLE = [['arrays','Best Time to Buy and Sell Stock','alone'],['arrays','Product of Array Except Self','alone'],['binary','Binary Search','alone'],['binary','Search in Rotated Sorted Array','alone'],['two','Valid Palindrome','helped'],['two','Container With Most Water','helped'],
+  ['recur','Fibonacci Number','helped'],['recur','Pow(x, n)','stuck'],['trees','Maximum Depth of Binary Tree','alone'],['trees','Validate Binary Search Tree','stuck'],['dp','Climbing Stairs','helped'],['dp','Coin Change','stuck'],['dp','Edit Distance','stuck']];
+const RESULT = {alone:'Solved on your own', helped:'Solved with help', stuck:'Got stuck'}, LABEL = {strong:'Strong', weak:'Weak', learning:'Learning', fresh:'Not tried yet'};
+let sel, att, view;
+const tries = t => known().log.filter(a => a.topic === t);
+const score = t => tries(t).reduce((n,a) => n + {alone:1,helped:.5,stuck:0}[a.r], 0) / tries(t).length;
+const level = t => !tries(t).length ? 'fresh' : score(t) >= .7 ? 'strong' : score(t) <= .4 ? 'weak' : 'learning';
+const before = t => [...new Set(T[t][3].flatMap(b => [b, ...before(b)]))]; // everything a topic builds on
+function pick(t){ const done = tries(t).filter(a => a.r !== 'stuck').map(a => a.title), l = T[t][4], from = {strong:2,learning:1,weak:0,fresh:0}[level(t)]; return [...l.slice(from), ...l.slice(0,from).reverse()].find(p => !done.includes(p[0])) || l[from]; }
+function record(ok){
+  if(!att) known().log.push(att = {topic:P[id].topic, title:P[id].name, session});
+  if(!ok) att.failed = true;
+  att.r = !ok ? 'stuck' : hint || att.failed ? 'helped' : 'alone';
+}
+function go(p){
+  if(p[3]) return btn('Practice here', () => { show('practice'); open(p[3]); });
+  const a = el('a','','Open on LeetCode'); a.href = 'https://leetcode.com/problems/' + p[2] + '/'; a.target = '_blank'; a.rel = 'noopener noreferrer'; return a;
+}
+function suggest(){
+  const all = Object.keys(T), by = l => all.filter(t => level(t) === l), out = [], n = t => T[t][0];
+  if(!known().log.length) return [['Start here','arrays',"I don't know your strengths or weak spots yet, so start with the basics."]];
+  const weak = by('weak').sort((a,b) => score(a) - score(b))[0];
+  if(weak) { const root = before(weak).filter(b => level(b) === 'weak').pop(); out.push(['Fix a weak spot', root || weak, root ? n(weak) + ' is your weakest topic, but it builds on ' + n(root).toLowerCase() + ', which is weak too. Start there.' : 'This is your weakest topic, so start with an easier problem.']); }
+  const next = by('fresh').find(t => T[t][3].every(b => level(b) === 'strong')) || by('fresh').find(t => T[t][3].every(b => level(b) !== 'weak' && level(b) !== 'fresh'));
+  if(next) out.push(['Try something new', next, 'You have the groundwork: it builds on ' + T[next][3].map(b => n(b).replace('Basics: ','').toLowerCase()).join(' and ') + '.']);
+  const strong = by('strong').sort((a,b) => score(b) - score(a) || tries(b).length - tries(a).length)[0];
+  if(strong) out.push(['Push a strength', strong, 'You solved ' + tries(strong).filter(a => a.r === 'alone').length + ' of ' + tries(strong).length + ' on your own, so try a harder one.']);
+  return out;
+}
+function drawMap(){
+  const NS = 'http://www.w3.org/2000/svg', mk = (t,a) => { const e = document.createElementNS(NS,t); for(const k in a) e.setAttribute(k,a[k]); return e; };
+  const recs = suggest(); if(!sel) sel = recs[0][1];
+  $('recs').replaceChildren(...recs.map(([kind,t,why]) => { const c = el('div','rec'), p = pick(t); c.append(el('span','empty',kind + ': ' + T[t][0]), el('b','',p[0] + ' (' + p[1] + ')'), el('p','',why), go(p)); return c; }));
+  const svg = mk('svg',{viewBox:'0 0 1000 545',role:'group','aria-label':'Topics and how they build on each other'}), path = [sel, ...before(sel)];
+  for(const t in T) for(const b of T[t][3]) { const x1 = T[b][1]+160, y1 = T[b][2]+26, x2 = T[t][1], y2 = T[t][2]+26; svg.append(mk('path',{d:`M${x1} ${y1}C${x1+20} ${y1} ${x2-20} ${y2} ${x2} ${y2}`,class:path.includes(t) && path.includes(b) ? 'on' : ''})); }
+  for(const t in T) { const [name,x,y] = T[t], l = level(t), g = mk('g',{class:l + (t === sel ? ' sel' : ''),tabindex:0,role:'button','aria-pressed':t === sel,'aria-label':name + ': ' + LABEL[l]});
+    const a = mk('text',{x:x+80,y:y+19}), b = mk('text',{x:x+80,y:y+37,class:'st'}); a.textContent = name; b.textContent = LABEL[l];
+    g.append(mk('rect',{x,y,width:160,height:52,rx:9}), a, b);
+    const choose = () => { sel = t; drawMap(); $('map').querySelector('.sel').focus(); };
+    g.onclick = choose; g.onkeydown = e => { if(e.key === 'Enter' || e.key === ' ') { e.preventDefault(); choose(); } }; svg.append(g); }
+  const left = $('map').scrollLeft; $('map').replaceChildren(svg); $('map').scrollLeft = left;
+  const box = $('topic'), h = tries(sel), weak = before(sel).filter(b => level(b) === 'weak'), best = pick(sel);
+  box.replaceChildren(el('h2','',T[sel][0] + ': ' + LABEL[level(sel)].toLowerCase()));
+  if(weak.length) box.append(el('p','','Work on ' + weak.map(b => T[b][0].toLowerCase()).join(' and ') + ' first. This topic builds on it.'));
+  box.append(el('h3','','What I remember'));
+  if(!h.length) box.append(el('p','empty', mem ? 'No attempts yet.' : 'Memory is off.'));
+  h.forEach(a => { const d = el('div','prob'); d.append(el('span','',a.title), el('small','',RESULT[a.r] + (a.session ? ', session ' + a.session : ''))); box.append(d); });
+  box.append(el('h3','','Problems'));
+  T[sel][4].forEach(p => { const d = el('div','prob'), name = el('span','',p[0]); name.append(el('br'), el('small','',p[1] + (p === best ? ', suggested for you' : ''))); d.append(name, go(p)); box.append(d); });
+}
+function show(v){ view = v; $('mapView').hidden = v !== 'map'; $('practiceView').hidden = v !== 'practice'; $('goMap').setAttribute('aria-pressed', v === 'map'); $('goPractice').setAttribute('aria-pressed', v === 'practice'); if(v === 'map') drawMap(); }
+
 let session, mem, id, facts, hint, used, worker;
-const fresh = () => ({ slow:{}, self:{}, solved:{}, help:null, opened:{} }); // facts survives a restart
+const fresh = () => ({ slow:{}, self:{}, solved:{}, help:null, opened:{}, log:[] }); // facts survives a restart
 const known = () => mem ? facts : fresh();
 const first = o => Object.keys(o)[0];
 
@@ -140,9 +244,9 @@ function draw(){
 }
 
 function open(p){
-  stop(); id = p; hint = null; used = [];
+  stop(); id = p; hint = null; att = null; used = [];
   const q = P[p], f = known(); f.opened[p] = true;
-  $('title').textContent = q.name; $('text').textContent = q.text; $('sample').textContent = q.sample; $('code').value = q.sig; $('results').replaceChildren();
+  $('title').textContent = q.name; $('text').textContent = q.text; $('sample').replaceChildren(...q.ex.map(([a,b]) => { const d = el('div'); d.append(el('dt','',a), el('dd','',b)); return d; })); $('rules').replaceChildren(...q.rules.map(t => el('li','',t))); $('code').value = q.sig; $('results').replaceChildren();
   $('tabs').replaceChildren(...Object.keys(P).map(k => { const b = btn(P[k].name + (f.solved[k] ? ' ✓' : ''), () => open(k)); b.setAttribute('aria-pressed', k === p); return b; }));
   const before = Object.keys(f.slow).find(k => k !== p);
   if(f.solved[p]) { used = [p, q.pattern]; say('You solved this in session ' + f.solved[p] + '. Try it again without looking back.', 'mem'); }
@@ -183,6 +287,7 @@ function run(){
 }
 function judge(r){
   const f = known(); used = [];
+  if(['slow','self','wrong','pass'].includes(r)) record(r === 'pass');
   if(r === 'slow') {
     const before = Object.keys(f.slow).find(k => k !== id), loops = ($('code').value.match(/\b(for|while)\b/g) || []).length > 1;
     if(loops) f.slow[id] = session;
@@ -200,15 +305,17 @@ function judge(r){
   draw();
 }
 
-function start(note){ $('session').textContent = 'Session ' + session; $('log').replaceChildren(); if(note) $('log').append(el('div','sys',note)); open(Object.keys(P).find(k => !known().solved[k]) || 'pair'); }
-function reset(){ session = 1; facts = fresh(); mem = $('mem').checked = true; start(); }
+function start(note){ $('session').textContent = 'Session ' + session; $('log').replaceChildren(); if(note) $('log').append(el('div','sys',note)); open(Object.keys(P).find(k => !known().solved[k]) || 'pair'); if(view) show(view); }
+function reset(){ session = 1; facts = fresh(); facts.log = SAMPLE.map(([topic,title,r]) => ({topic,title,r})); mem = $('mem').checked = true; sel = null; start(); show('map'); }
 $('asks').append(...Object.keys(HELP).map(k => btn(HELP[k][0], () => give(k))), btn('Plan my practice', plan));
 $('run').onclick = run;
+$('goMap').onclick = () => show('map');
+$('goPractice').onclick = () => show('practice');
 $('slow').onclick = () => $('code').value = P[id].slow;
 $('fast').onclick = () => $('code').value = P[id].fast;
 $('restart').onclick = () => { session++; start('App restarted. The chat is gone.'); };
 $('reset').onclick = reset;
-$('mem').onchange = () => { mem = $('mem').checked; session++; start(mem ? 'New session with memory on.' : 'New session with memory off.'); };
+$('mem').onchange = () => { mem = $('mem').checked; sel = null; session++; start(mem ? 'New session with memory on.' : 'New session with memory off.'); };
 reset();
 </script>
 </body>
