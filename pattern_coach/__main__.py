@@ -1,10 +1,10 @@
-"""Command line for Pattern Coach's memory: python -m pattern_coach load | ask | record."""
+"""Command line for Pattern Coach's memory: python -m pattern_coach load | ask | record | web."""
 
 import argparse
 import asyncio
 import sys
 
-RESULTS = ["solved alone", "solved with help", "got stuck"]
+from pattern_coach import RESULTS
 
 
 def parse() -> argparse.Namespace:
@@ -15,6 +15,9 @@ def parse() -> argparse.Namespace:
 
     ask = commands.add_parser("ask", help="ask the coach; the answer comes from memory")
     ask.add_argument("question")
+
+    web = commands.add_parser("web", help="open the page in a browser on this computer")
+    web.add_argument("--port", type=int, default=8000)
 
     record = commands.add_parser("record", help="save something new to memory")
     kinds = record.add_subparsers(dest="kind", required=True)
@@ -41,6 +44,10 @@ async def run(args: argparse.Namespace) -> None:
         print("\nSources in memory:")
         for source in answer.sources:
             print(f"  - {source}")
+    elif args.command == "web":
+        from pattern_coach import web
+
+        await web.serve(memory, args.port)
     elif args.kind == "attempt":
         fields = ("problem", "topic", "result", "mistake", "help_that_worked")
         print("Remembered:", await memory.record_attempt({f: getattr(args, f) for f in fields}))
@@ -53,6 +60,8 @@ def main() -> int:
     args = parse()
     try:
         asyncio.run(run(args))
+    except KeyboardInterrupt:  # Ctrl+C is how the page is stopped
+        return 0
     except Exception as error:
         from pattern_coach.memory import MemoryProblem
 
