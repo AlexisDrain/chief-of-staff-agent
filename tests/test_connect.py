@@ -73,6 +73,13 @@ class McpTest(unittest.TestCase):
         self.assertIn("notes.md", text)
         self.assertEqual(self.asked, [("/api/prep", {"day": "2026-12-17"})])
 
+    def test_adding_next_friday_names_both_days(self):
+        choices = [{"date": "2026-12-18", "name": "Friday"}, {"date": "2026-12-25", "name": "Friday"}]
+        answer = {"remembered": None, "day": None, "choices": choices}
+        result = self.call("add_to_memory", {"text": "Dentist next Friday"}, answer)["result"]
+        self.assertTrue(result["isError"])
+        self.assertIn("Friday 2026-12-18 or Friday 2026-12-25", result["content"][0]["text"])
+
     def test_problems_are_reported_to_the_app(self):
         for given, error in [({"day": "someday"}, None), ({}, None), ({"day": "today"}, "Busy")]:
             self.assertTrue(self.call("prep_day", given, error=error)["result"]["isError"])

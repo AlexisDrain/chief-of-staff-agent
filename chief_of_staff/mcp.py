@@ -96,6 +96,12 @@ def describe(day: date, prep: dict) -> str:
 def use_tool(name: str, given: dict, ask) -> str:
     if name == "add_to_memory":
         answer = ask("/api/corrections", {"text": given.get("text")})
+        if answer.get("choices"):
+            first, second = (f"{c['name']} {c['date']}" for c in answer["choices"])
+            raise InputProblem(
+                f"Not saved yet: this could mean {first} or {second}. "
+                "Ask which one, then add it again with that date."
+            )
         unclear = "" if answer["day"] else " No single day was recognized in it."
         return f"Remembered: {answer['remembered']}.{unclear}"
     if not isinstance(given.get("day"), str):
