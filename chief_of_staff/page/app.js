@@ -460,13 +460,58 @@ function amount(date) {
   return (count ? `${count} note${count > 1 ? 's' : ''}` : 'Nothing in memory') + (clashDays.has(date) ? ', clash found' : '');
 }
 
-// One line below the month about the day pointed at or chosen. The notes card shows the words.
+// Below the month: the day pointed at or chosen, how much memory holds, and a glance at three notes.
 function peek(date) {
   const name = new Date(`${date}T12:00Z`).toLocaleDateString('en-US', {timeZone: 'UTC', weekday: 'short', month: 'short', day: 'numeric'});
-  const count = notes(date).length, clashes = clashDays.get(date);
-  $('peek').replaceChildren(el('b', '', name), ` · ${count ? `${count} note${count > 1 ? 's' : ''}` : 'Nothing in memory'}`,
+  const found = notes(date), count = found.length, clashes = clashDays.get(date);
+  const head = el('p', 'head');
+  head.append(el('b', '', name), ` · ${count ? `${count} note${count > 1 ? 's' : ''}` : 'Nothing in memory'}`,
     ...(clashes ? [el('span', 'clash', ` · ${clashes} clash${clashes > 1 ? 'es' : ''}`)] : []));
+  $('peek').replaceChildren(head, ...found.slice(0, 3).map(p => {
+    const line = el('p', 'glance', glance(p.text, date));
+    line.title = p.text;
+    return line;
+  }), ...(count > 3 ? [el('p', 'more', `+ ${count - 3} more`)] : []));
 }
+
+// A note under the calendar, without the day the calendar already shows: "7:10 AM · My train gets in".
+// Display only. It removes 2026-12-17 and "on/this/next Thursday" for that day, and leads with a time.
+function glance(text, date) {
+  const weekday = new Date(`${date}T12:00Z`).toLocaleDateString('en-US', {timeZone: 'UTC', weekday: 'long'});
+  let words = text
+    .replace(new RegExp(`(?:\\bon\\s+)?${date}`, 'g'), ' ')
+    // Singular only: "on Thursdays" says it repeats, which the calendar does not show.
+    .replace(new RegExp(`\\b(?:(?:on|this|next|coming)\\s+)?${weekday}\\b(?!s)`, 'gi'), ' ');
+  let time = '';
+  const clockAt = /(?:\b(?:at|from)\s+)?\b(\d{1,2})(?::([0-5]\d))?\s*([ap])\.?m\b|(?:\b(?:at|from)\s+)?\b([01]?\d|2[0-3]):([0-5]\d)\b|(?:\bat\s+)?\bnoon\b/i;
+  const found = words.match(clockAt);
+  if (found) {
+    let hour, minute;
+    if (found[1]) [hour, minute] = [+found[1] % 12 + (found[3].toLowerCase() === 'p' ? 12 : 0), +(found[2] || 0)];
+    else if (found[4]) [hour, minute] = [+found[4], +found[5]];
+    else [hour, minute] = [12, 0];
+    if (hour < 24) {
+      time = `${hour % 12 || 12}:${String(minute).padStart(2, '0')} ${hour < 12 ? 'AM' : 'PM'}`;
+      // "moved to 4pm" needs its time to make sense, so it stays there too.
+      const kept = !/^(?:at|from)\s/i.test(found[0]) && /\b(?:to|until|till|by)\s*$/i.test(words.slice(0, found.index));
+      if (!kept) words = words.replace(found[0], ' ');
+    }
+  }
+  for (let before = ''; before !== words;) {
+    before = words;
+    words = words
+      .replace(/\(\s*[,;]?\s*\)/g, ' ')            // "( )" left by a date in brackets
+      .replace(/\s+([,.;:!?)])/g, '$1')            // no space before punctuation
+      .replace(/([,;:])(?=\s*[,.;:!?)]|\s*$)/g, '') // a comma with nothing after it
+      .replace(/\s{2,}/g, ' ')
+      .trim()
+      .replace(/^[,;:·\-–]+\s*/, '')
+      .replace(/\s+\b(?:on|at|by|this|for|from|until)$/i, '');
+  }
+  words = words.charAt(0).toUpperCase() + words.slice(1);
+  return time ? (words ? `${time} · ${words}` : time) : words;
+}
+
 
 // Six weeks from a Sunday, so the calendar keeps its height.
 function drawMonth(date) {

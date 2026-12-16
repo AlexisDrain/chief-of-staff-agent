@@ -52,6 +52,8 @@ main{position:relative}
 .chosen.clashes .dots i{background:#b52a17}
 #peek{margin-top:10px;padding-top:10px;border-top:1px solid var(--line);text-align:left;font-size:14px;color:var(--soft)}
 #peek b{color:var(--ink);font-weight:600}
+#peek .glance{margin-top:4px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;color:var(--ink)}
+#peek .more{margin-top:4px}
 #peek .clash{color:var(--clash);font-weight:600}
 #dateLine{display:none}
 
