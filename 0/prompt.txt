@@ -1,0 +1,22 @@
+<cross-session-message from="local_0f0004b7-1579-47cd-a609-d527d32f9a31" from-name="Hackathon brainstorm: agent memory">
+New task: add a "person view": everything about one person across all days, next to the existing day view. It's for the founder persona keeping up with investors, hires, customers, team and family.
+
+## Context
+- Latest `main` is `0fd4e14` (PR #12 merged: one "You" node). Branch off the latest `origin/main`, e.g. `feat/person-view`.
+- `chief_of_staff/graph.py` `day_graph(graph, day)` already reads Cognee's whole graph (nodes Entity/Timestamp, edges) and filters to one day's times, then plans linked to them, then details (people and places), and merges me/user into "You".
+- Submissions close at 4:30 PM PST. This must NOT touch `main`: branch + PR only, so the submitted version stays as it is. Keep the change additive and low-risk.
+
+## Build (graph-only, no model calls)
+1. `person_graph(graph, name)` in `graph.py`: find the Entity node(s) whose label matches `name` (case-insensitive, exact, reusing the same "You" merge). Collect the plans/things linked to that person, the Timestamps linked to those plans **on any day**, and the other people linked to those plans. Return the same shape as `day_graph`, with columns time (sorted by date and time, label showing the date), plan, detail, so the page can reuse the same card renderer. Cap at `MAX_NODES`.
+2. A small summary for the card header, computed from the graph only: the person's name, the number of linked plans, the first and last dates they appear on ("Last mentioned: Thu, Dec 17"), and their parts of life (domains).
+3. API route in `web.py`, e.g. `GET /api/person?name=...`, with input-length validation like the other routes, returning `{summary, graph}`. A 404-style message if the name isn't found.
+4. Page (`page/app.js`, `index.html`, `style.css`): clicking a person box (detail column) in the day graph opens "Everything about <Name>", with the summary line and the graph across days, plus a "Back to <day>" button. Don't change the day view's behaviour otherwise.
+5. Optional, only if quick: in the person view, list the commitments from the last prep where `waiting` equals that person ("Waiting on you"). Skip it if it needs a model call.
+
+## Done means
+- Unit tests in `tests/test_graph.py` (person found across two days; "you"/"me" merge still works; unknown name; cap respected) and `tests/test_web.py` for the route. All tests pass with `uv run python -m unittest discover -s tests`.
+- README section "Everything about a person" (how to open it, and that it reads the graph without a model), plus a `docs/decisions.md` entry (Tried / Learned / Changed) citing this change's checkpoint after committing.
+- Commit, push, open a PR to `main`. In the description, say it's a post-submission feature and must not be merged before the 4:30 submission is in. Don't merge.
+
+Same constraints: check `entire status` before committing; public repo, so fictional data only; the page is running on port 8000 and holds the memory, so don't run load/forget/prep against it; don't touch `.env`.
+</cross-session-message>
