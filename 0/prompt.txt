@@ -1,0 +1,27 @@
+<cross-session-message from="local_0f0004b7-1579-47cd-a609-d527d32f9a31" from-name="Hackathon brainstorm: agent memory">
+Change to the person-view task: commit and push straight to `main`, no feature branch and no PR. The user asked for this. Ignore the earlier "must not touch main / post-submission" lines; the submission is not a concern now.
+
+Everything else stays the same: the build steps, tests passing, README + decisions.md entry with the checkpoint ID, and `entire status` before committing. Pull `origin/main` first (it's at `0fd4e14`), and if the push is rejected, rebase on the latest `main` and push again. When done, report the commit SHA and checkpoint ID.
+</cross-session-message>
+
+---
+
+<cross-session-message from="local_0f0004b7-1579-47cd-a609-d527d32f9a31" from-name="Hackathon brainstorm: agent memory">
+New task from the user: add the Kip logo to the app. The user asked for this ("can you add the logo"). Open it as a PR to main as usual; the user will merge it.
+
+## Files (copy into the repo; ready-made PNGs, transparent background)
+- Dark mode logo: `/Users/jadenguyen/Developer workspace/AWS Hackathon with Cognee/planning/kip-logo/kip-logo-cream-on-dark.png` (cream letters, coral dot)
+- Light mode logo: `/Users/jadenguyen/Developer workspace/AWS Hackathon with Cognee/planning/kip-logo/kip-logo-navy-on-light.png` (deep navy letters, coral dot)
+- Favicon: `/Users/jadenguyen/Developer workspace/AWS Hackathon with Cognee/planning/kip-logo/kip-favicon.png` (coral diamond on navy, 256px)
+Copy them to `chief_of_staff/page/` as e.g. `kip-logo-dark.png`, `kip-logo-light.png` and `favicon.png`. They are large (~1800px wide), so downscale the logos to ~400px wide with Pillow (it's in .venv) to keep the repo light. Make sure the web server serves them (check how `web.py` serves the page's static files).
+Leave the user's untracked `logo for kip.png` in the repo root alone: don't commit it, don't delete it.
+
+## Changes
+1. Header: replace the "Chief of Staff" text heading with the logo `<img alt="Kip">` (keep it an h1 for accessibility), around 32–40px tall. Show the dark-mode logo by default (dark theme) and swap to the light-mode logo when `data-theme=light`, e.g. two imgs toggled with CSS.
+2. Favicon: `<link rel="icon" href="favicon.png">`.
+3. Page `<title>`: "Kip".
+4. Don't rename anything else (code, README title or CLI) in this change. Keep it small.
+
+## Done means
+Tests pass, a quick check that the page loads and the images return 200 in both themes, a small `docs/decisions.md` note only if there was a real decision, then commit, push and open a PR. Same constraints as before: `entire status` before committing, the page runs on port 8000 so don't touch the memory, and don't touch `.env`.
+</cross-session-message>
