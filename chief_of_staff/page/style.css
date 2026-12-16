@@ -8,7 +8,11 @@ main{max-width:600px;margin:0 auto;padding:14px 12px 32px}
 h1,h2,h3,p,ul,ol,blockquote{margin:0;padding:0}
 header{display:flex;justify-content:space-between;align-items:center}
 #theme{min-height:36px;padding:4px 12px;font-size:14px;font-weight:400;border-color:var(--line)}
-h1{font-size:17px;font-weight:600;color:var(--soft)}
+h1{font-size:17px;font-weight:600;color:var(--soft);line-height:0}
+/* The logo for the theme in use. The other one is not shown, so it is read out only once. */
+.logo{height:36px;width:auto}
+.logo.light,[data-theme=light] .logo.dark{display:none}
+[data-theme=light] .logo.light{display:inline}
 h2{font-size:21px;line-height:1.2;font-weight:650;letter-spacing:-.01em;text-wrap:balance}
 h3{font-size:15px;margin-top:16px}
 ul,ol{list-style:none}
