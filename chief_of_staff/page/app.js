@@ -385,10 +385,11 @@ function forgetButton(c) {
 }
 
 // What the user told, newest first: the latest three, or all of them.
-let allTold = false;
+let allTold = false, fresh = '';
 function drawTold() {
   const when = c => (c.title.match(/\d{4}-\d\d-\d\d( \d\d:\d\d)?/) || [''])[0];
-  const told = [...saved].sort((a, b) => when(b).localeCompare(when(a)));
+  // Newest first, and one just added before anything saved in the same minute.
+  const told = [...saved].sort((a, b) => when(b).localeCompare(when(a)) || (b.text === fresh) - (a.text === fresh));
   $('toldTitle').textContent = `What you told me · ${told.length}`;
   $('corrections').replaceChildren(...told.slice(0, allTold ? told.length : 3).map(c => {
     const item = el('li'), said = el('span', 'said', c.text), stamp = when(c);
@@ -404,8 +405,13 @@ function drawTold() {
       item.append(time);
     }
     if (c.item) item.append(forgetButton(c));
+    if (fresh && c.text === fresh) {
+      item.classList.add('fresh');
+      setTimeout(() => item.classList.remove('fresh'), 600);  // then the tint fades, see style.css
+    }
     return item;
   }));
+  fresh = '';
   $('moreTold').hidden = told.length <= 3;
   $('moreTold').textContent = allTold ? 'Show fewer' : `Show all (${told.length})`;
   $('moreTold').setAttribute('aria-expanded', allTold);
@@ -583,6 +589,7 @@ async function add(text) {
     day = answer.day;
     clashDays.clear();  // it may have changed any day
     $('correctForm').reset();
+    fresh = answer.remembered;  // shown with a tint at the top of the list, so the user sees it
     await showStart();
     // What is on the page was recalled before this was known.
     $('result').hidden = true;

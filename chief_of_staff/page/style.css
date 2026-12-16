@@ -131,7 +131,11 @@ button.node[aria-pressed=true]{background:var(--tint);font-weight:650}
 textarea{display:block;width:100%;margin-bottom:10px;padding:10px 12px;background:var(--ground);border:1px solid var(--soft);border-radius:10px;resize:vertical}
 /* What the user told: one line each, the newest first. */
 #corrections{margin-top:8px}
-#corrections li{display:flex;align-items:center;gap:10px;min-height:44px;border-top:1px solid var(--line)}
+#told{margin-top:22px}  /* clearly apart from Add something */
+#corrections li{display:flex;align-items:center;gap:10px;min-height:44px;margin:0 calc(-1*var(--pad));padding:0 var(--pad);border-top:1px solid var(--line);transition:background-color 1.4s ease-out}
+/* A note just added: tinted at once, then the tint fades. Without motion it just goes. */
+#corrections li.fresh{background:color-mix(in srgb,var(--main) 22%,var(--card));transition:none}
+@media(prefers-reduced-motion:reduce){#corrections li{transition:none}}
 #corrections li:first-child{border-top:0}
 .said{flex:1;min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;cursor:pointer;border-radius:4px}
 .said.open,.said:focus{white-space:normal;overflow-wrap:anywhere}
