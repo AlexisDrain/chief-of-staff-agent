@@ -159,3 +159,4 @@ The entries below are from the coding coach. The first two still apply to this a
 - **Changed:** choosing a person in the day's graph offers "Everything about" them: their plans on
   any day, the dates, who else is involved, and a summary line, from the graph only. The day view
   works as before. Added after the hackathon submission.
+  Checkpoint `01M9Y3KGKAAXSJSXT7PHYZS0WK`.
