@@ -149,3 +149,13 @@ The entries below are from the coding coach. The first two still apply to this a
   dropped. Memory is unchanged. The cleaner fix is at the source: the same voice for added notes, or
   a Cognee ontology with one Person "Me".
   Checkpoint `01M9Y09F5YSSJJPE0KZXCDZ9AD`.
+
+## Show everything about one person across days (2026-12-15)
+
+- **Tried:** the graph card showed one day at a time.
+- **Learned:** a founder keeps up with people more than with days: investors, hires, customers,
+  team and family. Cognee's graph already links people to plans and plans to dates, so one person's
+  plans on every day can be read from it without a model.
+- **Changed:** choosing a person in the day's graph offers "Everything about" them: their plans on
+  any day, the dates, who else is involved, and a summary line, from the graph only. The day view
+  works as before. Added after the hackathon submission.

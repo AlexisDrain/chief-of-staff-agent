@@ -91,6 +91,7 @@ function card(c, clashing) {
 
 // The day in Cognee's graph: its times in order, what is linked to them, then the rest. No model.
 let drawn = null, chosen = '';
+let lastPrep = null, person = null;  // person: the name whose links are shown across all days, or null
 const SVG = 'http://www.w3.org/2000/svg';
 
 function timeName(label) {  // "2026-12-17 15:00:00/2026-12-17 15:45:00", or only a date
@@ -126,11 +127,48 @@ function clashLinks(graph, prep) {
 }
 
 async function drawGraph(prep) {
+  lastPrep = prep;
+  person = null;
   const day = shown.date;
   let graph;
   try { graph = await call(`/api/graph?day=${day}`); } catch { graph = {nodes: [], edges: []}; }
-  if (day !== shown.date) return;  // the user went on to another day
-  const red = clashLinks(graph, prep), place = {}, boxes = {};
+  if (day !== shown.date || person) return;  // the user went on to another day or a person
+  $('graphTitle').textContent = 'How your memory connects this day';
+  $('graphNote').hidden = false;
+  $('personSummary').hidden = $('waiting').hidden = $('back').hidden = true;
+  render(graph, clashLinks(graph, prep));
+}
+
+// Everything one person is linked to, on any day. From the graph only, no model.
+async function openPerson(name) {
+  let found;
+  try { found = await call(`/api/person?name=${encodeURIComponent(name)}`); } catch (error) {
+    $('links').replaceChildren(el('p', '', error.message));
+    return;
+  }
+  person = name;
+  const {summary} = found, dayName = d => new Date(`${d}T12:00Z`).toLocaleDateString('en-US', {timeZone: 'UTC', weekday: 'short', month: 'short', day: 'numeric'});
+  $('graphTitle').textContent = `Everything about ${summary.name}`;
+  $('graphNote').hidden = true;
+  const parts = [`${summary.plans} linked plan${summary.plans === 1 ? '' : 's'}`];
+  if (summary.first) parts.push(summary.first === summary.last ? `Mentioned: ${dayName(summary.first)}` : `First mentioned: ${dayName(summary.first)}. Last mentioned: ${dayName(summary.last)}`);
+  if (summary.domains.length) parts.push(summary.domains.map(title).join(', '));
+  $('personSummary').textContent = parts.join(' · ');
+  $('personSummary').hidden = false;
+  // From the last prep on the page, so it costs nothing.
+  const waiting = (lastPrep ? lastPrep.commitments : []).filter(c => c.waiting.trim().toLowerCase() === summary.name.trim().toLowerCase());
+  $('waiting').replaceChildren(...waiting.map(c => el('li', '', `Waiting on you: ${c.what}${c.start ? ` (${when(c)})` : ''}`)));
+  $('waiting').hidden = !waiting.length;
+  $('back').textContent = `Back to ${shown.name}`;
+  $('back').hidden = false;
+  render(found.graph, new Set());
+  $('graphBox').scrollIntoView({block: 'nearest'});
+}
+
+function render(graph, red) {
+  const place = {}, boxes = {};
+  const across = !!person;  // times from many days
+  const timeText = label => across ? `${new Date(`${label.slice(0, 10)}T12:00Z`).toLocaleDateString('en-US', {timeZone: 'UTC', weekday: 'short', month: 'short', day: 'numeric'})}, ${timeName(label)}` : timeName(label);
   const near = n => {  // how far down the things it is linked to are
     const at = graph.edges.filter(e => e.source === n.id || e.target === n.id)
       .map(e => place[e.source === n.id ? e.target : e.source]).filter(p => p !== undefined);
@@ -138,12 +176,12 @@ async function drawGraph(prep) {
   };
   const columns = ['time', 'plan', 'detail'].map(name => {
     const nodes = graph.nodes.filter(n => n.column === name);
-    const rank = new Map(nodes.map(n => [n, name === 'time' ? n.label.slice(11) || '99' : near(n)]));
+    const rank = new Map(nodes.map(n => [n, name === 'time' ? (across ? n.label : n.label.slice(11) || '99') : near(n)]));
     nodes.sort((a, b) => rank.get(a) < rank.get(b) ? -1 : rank.get(a) > rank.get(b) ? 1 : 0);
     nodes.forEach((n, i) => place[n.id] = i / nodes.length);
     const column = el('div', 'column');
     column.append(...nodes.map(n => {
-      const box = boxes[n.id] = el('button', `node ${name === 'time' ? '' : color(n.domains.find(d => domains.includes(d)))}`, name === 'time' ? timeName(n.label) : n.label);
+      const box = boxes[n.id] = el('button', `node ${name === 'time' ? '' : color(n.domains.find(d => domains.includes(d)))}`, name === 'time' ? timeText(n.label) : n.label);
       box.type = 'button';
       box.setAttribute('aria-pressed', false);
       box.classList.toggle('clashing', [...red].some(e => [e.source, e.target].includes(n.id)));
@@ -162,7 +200,7 @@ async function drawGraph(prep) {
   });
   svg.append(...[...lines].sort((a, b) => a.classList.contains('clashing') - b.classList.contains('clashing')));
   $('graph').replaceChildren(svg, ...columns);
-  $('graphBox').hidden = !graph.edges.length;
+  $('graphBox').hidden = !across && !graph.edges.length;
   $('oursNote').hidden = !graph.edges.some(e => e.ours);
   chosen = '';
   drawn = {graph, boxes, lines};
@@ -201,6 +239,14 @@ function mark() {
     line.append(el('b', '', name(e.source)), ` ${e.label} `, el('b', '', name(e.target)));
     return line;
   }));
+  // A person or place in the day view: offer everything about them, across all days.
+  const node = graph.nodes.find(n => n.id === chosen);
+  if (!person && node && node.column === 'detail') {
+    const open = el('button', '', `Everything about ${node.label}`);
+    open.type = 'button';
+    open.onclick = () => openPerson(node.label);
+    $('links').append(open);
+  }
 }
 
 // What is stored about one commitment, shown with the card it belongs to.
@@ -555,3 +601,4 @@ setInterval(async () => {
 }, 3000);
 new ResizeObserver(connect).observe($('graph'));
 showStart().catch(error => status($('prepStatus'), 'error', error.message));
+$('back').onclick = () => drawGraph(lastPrep);

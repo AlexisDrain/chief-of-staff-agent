@@ -115,6 +115,9 @@ button.node.clashing{border-color:var(--clash);background:var(--clashbg);font-we
 button.node[aria-pressed=true]{background:var(--tint);font-weight:650}
 .choosing .node:not(.near),.choosing path:not(.near){opacity:.25!important}
 .choosing path.near{opacity:1}
+#back{margin-top:10px}
+#waiting{margin:8px 0 0;padding-left:20px;font-size:15px}
+#links button{margin-top:10px}
 #links:not(:empty){margin-top:14px;padding-top:12px;border-top:1px solid var(--line);font-size:15px}
 @media(max-width:599px){#graph{gap:16px}button.node{padding:5px 7px;font-size:13px}}
 

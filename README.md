@@ -94,6 +94,17 @@ Try it: stop the page, and have the app remember "I take Mia to the dentist on F
 Full dates work best there, because "tomorrow" is stored as it was said. Its `forget` tool can delete
 everything, so let your app ask you before it uses that one.
 
+## Everything about a person
+
+After a prep, choose a person (or a place) in the "How your memory connects this day" card, then
+**Everything about** them. The card shows every plan Cognee linked to them on any day, the times of
+those plans with their dates, and who else is involved. A line above it gives how many plans, the
+first and last day they are mentioned, and their parts of life. If someone in the last prep is waiting
+on you, that is listed too. **Back to** returns to the day.
+
+It reads Cognee's graph directly, with no model call, so it opens at once. It is also at
+`/api/person?name=Priya`. "You", "me" and "user" all mean you.
+
 ## How it works
 
 1. `prep` asks Cognee's `recall` for the day's commitments. The model lists them with the exact
