@@ -75,7 +75,10 @@
 
   <section class="box" id="graphBox" aria-labelledby="graphTitle" hidden>
     <h2 id="graphTitle">How your memory connects this day</h2>
-    <p class="note">From Cognee's graph. Choose anything to see its links.</p>
+    <p class="note" id="graphNote">From Cognee's graph. Choose anything to see its links.</p>
+    <p class="note" id="personSummary" hidden></p>
+    <ul id="waiting" hidden></ul>
+    <button type="button" id="back" hidden>Back</button>
     <div id="graph"></div>
     <p class="note" id="oursNote" hidden>The dashed red line is not in Cognee's graph. It comes from this app's check of the times in your own words.</p>
     <div id="links" aria-live="polite"></div>
