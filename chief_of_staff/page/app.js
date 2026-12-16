@@ -92,6 +92,7 @@ function card(c, clashing) {
 // The day in Cognee's graph: its times in order, what is linked to them, then the rest. No model.
 let drawn = null, chosen = '';
 let lastPrep = null, person = null;  // person: the name whose links are shown across all days, or null
+let known = new Set();  // the people and places in the graph on the page, for titled()
 const SVG = 'http://www.w3.org/2000/svg';
 
 function timeName(label) {  // "2026-12-17 15:00:00/2026-12-17 15:45:00", or only a date
@@ -147,6 +148,7 @@ async function openPerson(name) {
     return;
   }
   person = name;
+  known = names(found.graph);
   const {summary} = found, dayName = d => new Date(`${d}T12:00Z`).toLocaleDateString('en-US', {timeZone: 'UTC', weekday: 'short', month: 'short', day: 'numeric'});
   $('graphTitle').textContent = `Everything about ${titled(summary.name)}`;
   $('graphNote').hidden = true;
@@ -167,6 +169,7 @@ async function openPerson(name) {
 
 function render(graph, red) {
   const place = {}, boxes = {};
+  known = names(graph);
   const across = !!person;  // times from many days
   const timeText = label => across ? `${new Date(`${label.slice(0, 10)}T12:00Z`).toLocaleDateString('en-US', {timeZone: 'UTC', weekday: 'short', month: 'short', day: 'numeric'})}, ${timeName(label)}` : timeName(label);
   const near = n => {  // how far down the things it is linked to are
@@ -256,9 +259,11 @@ function source(c) {
   return box;
 }
 
-function stored(p) {
+// One stored passage. Under a day it leaves out that day's date, which is on the page already.
+// The line below keeps its date: that is when it was said.
+function stored(p, day) {
   const item = el('div', p.domain === 'correction' ? 'passage correction' : 'passage ' + color(p.domain));
-  item.append(el('p', '', p.text), el('small', '', `${p.title} (${p.source})`));
+  item.append(el('p', '', day ? glance(p.text, day, false) : p.text), el('small', '', `${p.title} (${p.source})`));
   return item;
 }
 
@@ -390,7 +395,7 @@ function drawTold() {
   const when = c => (c.title.match(/\d{4}-\d\d-\d\d( \d\d:\d\d)?/) || [''])[0];
   // Newest first, and one just added before anything saved in the same minute.
   const told = [...saved].sort((a, b) => when(b).localeCompare(when(a)) || (b.text === fresh) - (a.text === fresh));
-  $('toldTitle').textContent = `What you told me · ${told.length}`;
+  $('toldTitle').textContent = `What you told Kip · ${told.length}`;
   $('corrections').replaceChildren(...told.slice(0, allTold ? told.length : 3).map(c => {
     const item = el('li'), said = el('span', 'said', c.text), stamp = when(c);
     said.tabIndex = 0;
@@ -426,9 +431,28 @@ function shortTime(stamp) {
   return stamp.length > 10 ? `${weekday} ${clock(stamp.slice(11))}` : weekday;
 }
 
+// The people and places (the detail column) in a graph, as Cognee wrote them.
+function names(graph) {
+  return new Set(graph.nodes.filter(n => n.column === 'detail').map(n => n.label.trim().toLowerCase()));
+}
+
 // Names as they are written in Cognee's graph, lower case, shown with capitals. You stays You.
+// Small words stay small after the first, and so does a word after a hyphen: "Check-in with Dana".
+// Cognee drops apostrophes, so "nanas" is shown as "Nana's", but only when Nana is in the graph.
+const SMALL = new Set(['with', 'and', 'or', 'for', 'of', 'to', 'in', 'on', 'at', 'the', 'a', 'an', 'by']);
 function titled(name) {
-  return name.replace(/(^|[\s-])(\p{Ll})/gu, (_, before, letter) => before + letter.toUpperCase());
+  if (name === 'You') return name;
+  let first = true;
+  return name.split(/(\s+|-)/).map((word, i, parts) => {
+    if (!/\p{L}/u.test(word)) return word;
+    const lower = word.toLowerCase();
+    if (lower.length > 3 && lower.endsWith('s') && !known.has(lower) && known.has(lower.slice(0, -1))) {
+      word = `${word.slice(0, -1)}'s`;
+    }
+    const keep = !first && (SMALL.has(lower) || parts[i - 1] === '-');
+    first = false;
+    return keep ? (SMALL.has(lower) ? lower : word) : word.charAt(0).toUpperCase() + word.slice(1);
+  }).join('');
 }
 
 async function showStart() {
@@ -476,15 +500,15 @@ function peek(date) {
 
 // A note under the calendar, without the day the calendar already shows: "7:10 AM · My train gets in".
 // Display only. It removes 2026-12-17 and "on/this/next Thursday" for that day, and leads with a time.
-function glance(text, date) {
+function glance(text, date, lead = true) {
   const weekday = new Date(`${date}T12:00Z`).toLocaleDateString('en-US', {timeZone: 'UTC', weekday: 'long'});
   let words = text
-    .replace(new RegExp(`(?:\\bon\\s+)?${date}`, 'g'), ' ')
+    .replace(new RegExp(`(?:\\bon\\s+)?${date},?`, 'g'), ' ')
     // Singular only: "on Thursdays" says it repeats, which the calendar does not show.
-    .replace(new RegExp(`\\b(?:(?:on|this|next|coming)\\s+)?${weekday}\\b(?!s)`, 'gi'), ' ');
+    .replace(new RegExp(`\\b(?:(?:on|this|next|coming)\\s+)?${weekday}\\b(?!s),?`, 'gi'), ' ');
   let time = '';
   const clockAt = /(?:\b(?:at|from)\s+)?\b(\d{1,2})(?::([0-5]\d))?\s*([ap])\.?m\b|(?:\b(?:at|from)\s+)?\b([01]?\d|2[0-3]):([0-5]\d)\b|(?:\bat\s+)?\bnoon\b/i;
-  const found = words.match(clockAt);
+  const found = lead && words.match(clockAt);  // without lead, the time stays where it is
   if (found) {
     let hour, minute;
     if (found[1]) [hour, minute] = [+found[1] % 12 + (found[3].toLowerCase() === 'p' ? 12 : 0), +(found[2] || 0)];
@@ -504,6 +528,8 @@ function glance(text, date) {
       .replace(/\s+([,.;:!?)])/g, '$1')            // no space before punctuation
       .replace(/([,;:])(?=\s*[,.;:!?)]|\s*$)/g, '') // a comma with nothing after it
       .replace(/\s{2,}/g, ' ')
+      .replace(/\bby at\b/gi, 'by')                  // "by Thursday at 5pm" becomes "by 5pm"
+      .replace(/\b(?:on|this) (?=at\b)/gi, '')
       .trim()
       .replace(/^[,;:·\-–]+\s*/, '')
       .replace(/\s+\b(?:on|at|by|this|for|from|until)$/i, '');
@@ -540,7 +566,7 @@ function drawMonth(date) {
 // Draws the day's messages and the calendar again: the day or what is known about it has changed.
 function refresh() {
   const found = notes(shown.date);
-  $('notes').replaceChildren(...found.map(stored));
+  $('notes').replaceChildren(...found.map(p => stored(p, shown.date)));
   $('before-prep').hidden = !found.length || !$('result').hidden;
   if ($('picker').hidden) return;
   drawMonth(shown.date);
@@ -562,6 +588,7 @@ function choose(date) {
   const near = {[today]: ' · Today', [later(today, 1)]: ' · Tomorrow'}[date] || '';
   shown = {date, name: say({weekday: 'long'})};
   $('dayName').textContent = shown.name;
+  $('notesTitle').textContent = `What Kip knows about ${shown.name}`;
   $('dateText').textContent = say({month: 'short', day: 'numeric', year: 'numeric'}) + near;
   $('dateLine').textContent = $('dateText').textContent;
   $('prep').textContent = `Prep me for ${shown.name}`;
