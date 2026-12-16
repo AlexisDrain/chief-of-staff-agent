@@ -1,0 +1,50 @@
+<cross-session-message from="local_0f0004b7-1579-47cd-a609-d527d32f9a31" from-name="Hackathon brainstorm: agent memory">
+New task from the user ("Yes, queue it"): one PR of quick layout fixes to the page (`chief_of_staff/page/index.html`, `style.css`, `app.js`).
+
+## Branching (important)
+PR #14 (`feat/kip-logo`) isn't merged yet and touches the same files. Branch from `feat/kip-logo` (e.g. `feat/desktop-layout`) and open the PR against `main`. In the description, say it builds on #14 and should be merged after it.
+The page server is running from this checkout (on `feat/kip-logo`, port 8000) and serves the page files from disk. Do NOT switch the main checkout's branch. Work in a separate git worktree (e.g. `git worktree add ../kip-layout -b feat/desktop-layout feat/kip-logo`), and check it with the stand-in memory on a spare port as you did for #14. Don't touch the real memory or `.env`.
+
+## Changes
+Desktop (≥900px):
+1. **Remove duplicate day navigation.** On desktop the calendar is always visible, so hide the ‹ › arrows and the "Dec 16 · Tomorrow ▾" picker toggle. Make the top of the right column one left-aligned row: the day title with its date and "Tomorrow" on the left, and the Prep button on the right (auto width). Mobile stays exactly as it is.
+2. **Align the columns.** The calendar card's top should line up with the top of the right column's first block or card. No floating mismatch.
+3. **Replace the calendar's `#peek` preview** (fixed 124px height, truncated raw sentences with ISO dates, duplicating the notes card) with a one-line summary for the hovered or selected day: e.g. "Wed, Dec 16 · 2 notes", plus "· 1 clash" in the clash colour when there is one, or "Nothing in memory". No fixed height.
+
+Everywhere:
+4. **Capitalize names for display** in the day graph, the person view title ("Everything about Priya") and the summary: title-case each word at display time only. Keep the underlying data and lookups unchanged, and "You" stays "You".
+5. **Theme switch:** make it an icon button (☾ when in light mode, ☀ when in dark), with an aria-label/title "Switch to dark mode" / "Switch to light mode". Keep the 44px touch target.
+6. **Logo:** raise the height from 36px to about 44px on desktop; keep 36px under 600px.
+7. **Split "Add something" and "What you told me"** into two separate cards. "Add something" keeps only the textarea and the button. "What you told me" goes in its own card below, with the heading showing the count ("What you told me · 9").
+   - Show the latest 3, with a "Show all (N)" / "Show fewer" toggle button.
+   - Each entry is one line: the note clamped to one line (expands on click or focus to the full text), and a short time on the right ("Tue 3:12 PM" instead of "Tuesday 2026-12-15 15:12").
+   - "Forget" becomes a quiet text-style button, visible on row hover or focus-within and always visible on touch (`＠media (hover:none)`). It must stay keyboard reachable.
+   - If an entry is a correction (if the data distinguishes it), add a small "Correction" tag.
+
+## Done means
+- Tests pass (update any that check the removed markup). Check desktop at 1280px and mobile at 375px, in both themes, on the spare port.
+- Commit, push and open the PR. No decisions.md entry unless there was a real decision.
+- Same rules as before: run `entire status` before committing, and use fictional data only.
+</cross-session-message>
+
+---
+
+<cross-session-message from="local_0f0004b7-1579-47cd-a609-d527d32f9a31" from-name="Hackathon brainstorm: agent memory">
+Two small additions to item 7 ("What you told me") in the layout PR you're on, from the user:
+- Leave a clear gap between the "Add something" card and the "What you told me" card. They must read as two separate things, not one block, so use the normal card spacing or more, never touching.
+- After "Add to memory" succeeds, the new note appears at the top of the list with a brief highlight (a soft tint that fades over about 2s; no animation under prefers-reduced-motion), so the user sees where it went. If the list is collapsed to 3, it still shows the newest at the top.
+Everything else as already briefed.
+</cross-session-message>
+
+---
+
+<cross-session-message from="local_0f0004b7-1579-47cd-a609-d527d32f9a31" from-name="Hackathon brainstorm: agent memory">
+Refinement to item 3 (the calendar's `#peek` preview) in the layout PR, from the user: the previews repeat the date ("…this Thursday, 2026-12-17…", "…on Thursday 2026-12-17 at 7:1…") even though the calendar already shows the day. That's redundant.
+
+Instead of dropping the previews entirely, do this:
+- Header line: "Thu, Dec 17 · 7 notes", plus "· 1 clash" in the clash colour when known.
+- Below it, up to 3 short previews with the date removed. At display time, strip date phrases for that day from each note: ISO dates (2026-12-17), "on/this <Weekday>", "<Weekday>," and the like, then tidy the leftover spacing and punctuation. If the note contains a time, lead with it, e.g. "7:10 AM · My train gets in". Clamp each preview to one line.
+- "+ 4 more" as quiet text.
+- No fixed height: the block is as tall as its content, and a day with nothing reads "Nothing in memory".
+Display only; the stored notes are unchanged. Add a unit test for the date-stripping helper if it's in Python, or keep it a small pure JS function. Everything else as already briefed.
+</cross-session-message>
