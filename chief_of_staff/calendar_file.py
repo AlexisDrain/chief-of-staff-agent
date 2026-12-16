@@ -3,7 +3,7 @@
 import hashlib
 from datetime import datetime, time, timedelta, timezone
 
-from chief_of_staff.day import Commitment
+from chief_of_staff.day import Commitment, busy_at_deadline
 
 
 def _text(value: str) -> str:
@@ -23,7 +23,9 @@ def _fold(line: str) -> str:
     return "\r\n ".join([*parts, part])
 
 
-def _event(commitment: Commitment, day, clashing: list[str], stamp: str) -> list[str]:
+def _event(
+    commitment: Commitment, day, clashing: list[str], stamp: str, during: list[str] = ()
+) -> list[str]:
     def at(value: time) -> str:
         return f"{datetime.combine(day, value):%Y%m%dT%H%M%S}"
 
@@ -36,6 +38,7 @@ def _event(commitment: Commitment, day, clashing: list[str], stamp: str) -> list
         times = [f"DTSTART:{at(commitment.start)}"]
         times += [f"DTEND:{at(commitment.end)}"] if commitment.end else []
     notes = [f"Clashes with: {other}" for other in clashing]
+    notes += [f"Due while you are at: {event}" for event in during]
     if commitment.waiting:
         notes.append(f"{commitment.waiting} is waiting")
     notes += [f'"{p.text}" ({p.title})' for p in commitment.passages]
@@ -60,5 +63,6 @@ def calendar(prep) -> str:
     for commitment in prep.commitments:
         pairs = [pair for pair in prep.clashes if any(c is commitment for c in pair)]
         others = [c.what for pair in pairs for c in pair if c is not commitment]
-        lines += _event(commitment, prep.day, others, stamp)
+        during = [e.what for t, e in busy_at_deadline(prep.commitments) if t is commitment]
+        lines += _event(commitment, prep.day, others, stamp, during)
     return "\r\n".join(_fold(line) for line in [*lines, "END:VCALENDAR"]) + "\r\n"

@@ -268,6 +268,23 @@ def clashes(commitments: list[Commitment]) -> list[tuple[Commitment, Commitment]
     return [pair for pair in combinations(events, 2) if overlaps(*pair)]
 
 
+def busy_at_deadline(commitments: list[Commitment]) -> list[tuple[Commitment, Commitment]]:
+    """Each task due while the user is at an event, with that event. A heads-up, not a clash.
+
+    A deadline "by 5pm" needs the user before 5pm, so it never clashes. But at 5pm they can't send
+    it from inside a meeting. As in overlaps, an event without a known end counts only as its
+    starting moment: we don't guess how long it takes.
+    """
+    tasks = [c for c in commitments if c.kind == "task" and c.start]
+    events = [c for c in commitments if c.kind == "event" and c.start]
+    return [
+        (task, event)
+        for task in tasks
+        for event in events
+        if event.start == task.start or (event.end and event.start < task.start < event.end)
+    ]
+
+
 def tight(commitments: list[Commitment]) -> list[tuple[Commitment, Commitment, int]]:
     """Events that follow each other closely, with the minutes between them.
 

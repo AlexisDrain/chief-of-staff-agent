@@ -9,6 +9,7 @@ from chief_of_staff.day import (
     Commitment,
     InputProblem,
     Passage,
+    busy_at_deadline,
     check,
     clashes,
     day_choices,
@@ -224,6 +225,31 @@ class ReadingTest(unittest.TestCase):
         notes = split_passages("n", "work", (DATA / "meeting_notes.md").read_text(encoding="utf-8"))
         chat = split_passages("c", "family", (DATA / "family_chat.md").read_text(encoding="utf-8"))
         self.assertEqual((len(notes), len(chat)), (4, 8))
+
+
+class DeadlineTest(unittest.TestCase):
+    def at(self, what, start, end=None, kind="event"):
+        return Commitment(what, kind, start, end, "")
+
+    def test_deadline_during_an_event_is_a_heads_up_not_a_clash(self):
+        reply = self.at("Reply to Priya", time(17), kind="task")
+        for event, expected in [
+            (self.at("Interview", time(17)), True),  # at its start, end unknown
+            (self.at("Interview", time(16, 30), time(17, 30)), True),  # inside
+            (self.at("Interview", time(16), time(17)), False),  # it ends as the reply is due
+            (self.at("Interview", time(16)), False),  # no end known: we don't guess one
+            (self.at("Interview", time(17, 30)), False),  # after
+        ]:
+            with self.subTest(event=(event.start, event.end)):
+                found = busy_at_deadline([reply, event])
+                self.assertEqual(found, [(reply, event)] if expected else [])
+                self.assertEqual(clashes([reply, event]), [])
+
+    def test_deadline_without_a_time_and_two_events_are_unchanged(self):
+        call, pickup = self.at("Call", time(15), time(16)), self.at("Pickup", time(15))
+        self.assertEqual(busy_at_deadline([self.at("Deck", None, kind="task"), call]), [])
+        self.assertEqual(busy_at_deadline([call, pickup]), [])
+        self.assertEqual(clashes([call, pickup]), [(call, pickup)])
 
 
 class ShortGapTest(unittest.TestCase):
