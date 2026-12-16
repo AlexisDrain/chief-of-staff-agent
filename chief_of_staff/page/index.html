@@ -28,6 +28,7 @@
       <button type="button" class="arrow" id="before" aria-label="The day before">‹</button>
       <div>
         <h2 id="dayName" aria-live="polite"></h2>
+        <span id="dateLine"></span>
         <button type="button" id="dateText" aria-haspopup="dialog" aria-expanded="false"></button>
       </div>
       <button type="button" class="arrow" id="after" aria-label="The day after">›</button>
@@ -86,15 +87,18 @@
 
   <section class="box" id="correct" aria-labelledby="correctTitle">
     <h2 id="correctTitle">Add something</h2>
-    <div class="halves">
     <form id="correctForm">
       <label for="text">Something new, or a correction to what I know. Say which day and time.</label>
       <textarea id="text" rows="2" required placeholder="Pick up my child at 10 pm tomorrow"></textarea>
       <button class="main" type="submit">Add to memory</button>
       <p class="status" id="correctStatus" role="status"></p>
     </form>
-    <div id="told" hidden><h3>What you told me</h3><ul id="corrections"></ul></div>
-    </div>
+  </section>
+
+  <section class="box" id="told" aria-labelledby="toldTitle" hidden>
+    <h2 id="toldTitle">What you told me</h2>
+    <ul id="corrections"></ul>
+    <button type="button" id="moreTold" aria-controls="corrections" hidden></button>
   </section>
 </main>
 </body>

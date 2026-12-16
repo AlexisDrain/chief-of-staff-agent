@@ -2,7 +2,7 @@
 const $ = id => document.getElementById(id);
 const draftBox = $('draftBox');
 const wide = matchMedia('(min-width:900px)');  // the same width as in style.css
-const clashDays = new Set();  // days prepared on this page that had a clash
+const clashDays = new Map();  // days prepared on this page that had a clash, with how many
 let working = false, domains = [], saved = [], today = '', month = '', dated = {}, weekly = {}, shown = null;  // shown: the day on the page, {date, name}
 
 function el(tag, cls, text) {
@@ -148,7 +148,7 @@ async function openPerson(name) {
   }
   person = name;
   const {summary} = found, dayName = d => new Date(`${d}T12:00Z`).toLocaleDateString('en-US', {timeZone: 'UTC', weekday: 'short', month: 'short', day: 'numeric'});
-  $('graphTitle').textContent = `Everything about ${summary.name}`;
+  $('graphTitle').textContent = `Everything about ${titled(summary.name)}`;
   $('graphNote').hidden = true;
   const parts = [`${summary.plans} linked plan${summary.plans === 1 ? '' : 's'}`];
   if (summary.first) parts.push(summary.first === summary.last ? `Mentioned: ${dayName(summary.first)}` : `First mentioned: ${dayName(summary.first)}. Last mentioned: ${dayName(summary.last)}`);
@@ -181,7 +181,7 @@ function render(graph, red) {
     nodes.forEach((n, i) => place[n.id] = i / nodes.length);
     const column = el('div', 'column');
     column.append(...nodes.map(n => {
-      const box = boxes[n.id] = el('button', `node ${name === 'time' ? '' : color(n.domains.find(d => domains.includes(d)))}`, name === 'time' ? timeText(n.label) : n.label);
+      const box = boxes[n.id] = el('button', `node ${name === 'time' ? '' : color(n.domains.find(d => domains.includes(d)))}`, name === 'time' ? timeText(n.label) : titled(n.label));
       box.type = 'button';
       box.setAttribute('aria-pressed', false);
       box.classList.toggle('clashing', [...red].some(e => [e.source, e.target].includes(n.id)));
@@ -242,7 +242,7 @@ function mark() {
   // A person or place in the day view: offer everything about them, across all days.
   const node = graph.nodes.find(n => n.id === chosen);
   if (!person && node && node.column === 'detail') {
-    const open = el('button', '', `Everything about ${node.label}`);
+    const open = el('button', '', `Everything about ${titled(node.label)}`);
     open.type = 'button';
     open.onclick = () => openPerson(node.label);
     $('links').append(open);
@@ -341,13 +341,13 @@ async function prep() {
   const day = shown;
   $('result').hidden = $('draft').hidden = true;
   refresh();  // the stored messages stay up while recalling
-  let clash = false;
+  let clash = 0;
   const ready = await work($('prepStatus'), `Recalling ${day.name} from memory. This takes about 10 seconds.`, async () => {
     const found = await call('/api/prep', {day: day.date});
     show(found);
-    clash = found.clashes.length > 0;
+    clash = found.clashes.length;
     drawGraph(found);
-    if (clash) clashDays.add(day.date); else clashDays.delete(day.date);
+    if (clash) clashDays.set(day.date, clash); else clashDays.delete(day.date);
     refresh();
     return 'Recalled';
   });
@@ -384,19 +384,54 @@ function forgetButton(c) {
   return button;
 }
 
+// What the user told, newest first: the latest three, or all of them.
+let allTold = false;
+function drawTold() {
+  const when = c => (c.title.match(/\d{4}-\d\d-\d\d( \d\d:\d\d)?/) || [''])[0];
+  const told = [...saved].sort((a, b) => when(b).localeCompare(when(a)));
+  $('toldTitle').textContent = `What you told me · ${told.length}`;
+  $('corrections').replaceChildren(...told.slice(0, allTold ? told.length : 3).map(c => {
+    const item = el('li'), said = el('span', 'said', c.text), stamp = when(c);
+    said.tabIndex = 0;
+    said.title = c.text;
+    said.onclick = () => said.classList.toggle('open');
+    item.append(said);
+    // A correction says so in its words; Cognee does not store it apart from something new.
+    if (/^correction\b/i.test(c.text)) item.append(el('span', 'tag', 'Correction'));
+    if (stamp) {
+      const time = el('time', '', shortTime(stamp));
+      time.dateTime = stamp.replace(' ', 'T');
+      item.append(time);
+    }
+    if (c.item) item.append(forgetButton(c));
+    return item;
+  }));
+  $('moreTold').hidden = told.length <= 3;
+  $('moreTold').textContent = allTold ? 'Show fewer' : `Show all (${told.length})`;
+  $('moreTold').setAttribute('aria-expanded', allTold);
+  $('told').hidden = !told.length;
+}
+
+// "Tue 3:12 PM" in the last week, "Dec 8" before it.
+function shortTime(stamp) {
+  const day = new Date(`${stamp.slice(0, 10)}T12:00Z`);
+  if (stamp.slice(0, 10) <= later(today, -7)) return day.toLocaleDateString('en-US', {timeZone: 'UTC', month: 'short', day: 'numeric'});
+  const weekday = day.toLocaleDateString('en-US', {timeZone: 'UTC', weekday: 'short'});
+  return stamp.length > 10 ? `${weekday} ${clock(stamp.slice(11))}` : weekday;
+}
+
+// Names as they are written in Cognee's graph, lower case, shown with capitals. You stays You.
+function titled(name) {
+  return name.replace(/(^|[\s-])(\p{Ll})/gu, (_, before, letter) => before + letter.toUpperCase());
+}
+
 async function showStart() {
   const start = await call('/api/start');
   saved = start.corrections;
   domains = start.domains;
   ({today, dated, weekly} = start);
   $('text').maxLength = start.limit;
-  $('corrections').replaceChildren(...start.corrections.map(c => {
-    const item = el('li', '', c.text);
-    item.append(el('small', '', c.title.split(', ').pop()));
-    if (c.item) item.append(forgetButton(c));
-    return item;
-  }));
-  $('told').hidden = !start.corrections.length;
+  drawTold();
   if (!shown) choose(later(today, 1));
   if (wide.matches) pick(true, false); else refresh();
 }
@@ -419,12 +454,12 @@ function amount(date) {
   return (count ? `${count} note${count > 1 ? 's' : ''}` : 'Nothing in memory') + (clashDays.has(date) ? ', clash found' : '');
 }
 
-// What memory says about a day, below the month.
+// One line below the month about the day pointed at or chosen. The notes card shows the words.
 function peek(date) {
-  const name = new Date(`${date}T12:00Z`).toLocaleDateString('en-US', {timeZone: 'UTC', weekday: 'long', month: 'short', day: 'numeric'});
-  const found = notes(date), more = found.length - 3;
-  $('peek').replaceChildren(el('b', '', `${name}: ${amount(date)}`), ...found.slice(0, 3).map(p => el('p', '', p.text)),
-    ...(more > 0 ? [el('p', '', `and ${more} more`)] : []));
+  const name = new Date(`${date}T12:00Z`).toLocaleDateString('en-US', {timeZone: 'UTC', weekday: 'short', month: 'short', day: 'numeric'});
+  const count = notes(date).length, clashes = clashDays.get(date);
+  $('peek').replaceChildren(el('b', '', name), ` · ${count ? `${count} note${count > 1 ? 's' : ''}` : 'Nothing in memory'}`,
+    ...(clashes ? [el('span', 'clash', ` · ${clashes} clash${clashes > 1 ? 'es' : ''}`)] : []));
 }
 
 // Six weeks from a Sunday, so the calendar keeps its height.
@@ -477,6 +512,7 @@ function choose(date) {
   shown = {date, name: say({weekday: 'long'})};
   $('dayName').textContent = shown.name;
   $('dateText').textContent = say({month: 'short', day: 'numeric', year: 'numeric'}) + near;
+  $('dateLine').textContent = $('dateText').textContent;
   $('prep').textContent = `Prep me for ${shown.name}`;
   $('result').hidden = true;
   status($('prepStatus'), '', '');
@@ -572,7 +608,11 @@ $('copy').onclick = async () => {
 };
 function theme(name) {
   document.documentElement.dataset.theme = name;
-  $('theme').textContent = name === 'light' ? 'Dark mode' : 'Light mode';  // what a click gives
+  // The icon and words say what a click gives.
+  const next = name === 'light' ? 'dark' : 'light';
+  $('theme').textContent = next === 'dark' ? '☾' : '☀';
+  $('theme').setAttribute('aria-label', `Switch to ${next} mode`);
+  $('theme').title = `Switch to ${next} mode`;
 }
 $('theme').onclick = () => {
   const name = document.documentElement.dataset.theme === 'light' ? 'dark' : 'light';
@@ -602,3 +642,4 @@ setInterval(async () => {
 new ResizeObserver(connect).observe($('graph'));
 showStart().catch(error => status($('prepStatus'), 'error', error.message));
 $('back').onclick = () => drawGraph(lastPrep);
+$('moreTold').onclick = () => { allTold = !allTold; drawTold(); };
