@@ -138,3 +138,14 @@ The entries below are from the coding coach. The first two still apply to this a
   backed only by added notes; a source file's part of life still wins. The page and the MCP tool say
   "saved as family". Notes from other apps still fall back to the model's choice at prep.
   Checkpoint `01M9XYBCQW0FW0AWAXKZF0HS6W`.
+
+## Show the user as one node in the day graph (2026-12-15)
+
+- **Tried:** the graph card drew Cognee's graph as stored.
+- **Learned:** the user appeared twice, as "me" (from "Me: ..." in the sources) and as "user"
+  (often from notes added on the page, "Me to my assistant: ...").
+- **Changed:** when the card is drawn, entities named exactly me, i, myself, user or the user become
+  one node called You, with all their links and parts of life. Duplicate links and links to itself are
+  dropped. Memory is unchanged. The cleaner fix is at the source: the same voice for added notes, or
+  a Cognee ontology with one Person "Me".
+  Checkpoint `01M9Y09F5YSSJJPE0KZXCDZ9AD`.
