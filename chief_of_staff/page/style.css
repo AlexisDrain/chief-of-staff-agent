@@ -148,6 +148,12 @@ textarea{display:block;width:100%;margin-bottom:10px;padding:10px 12px;backgroun
 #corrections li:hover .forget,#corrections li:focus-within .forget{opacity:1}
 #corrections .forget:hover{color:var(--ink)}
 @media(hover:none){#corrections .forget{opacity:1}}
+/* On a phone the note gets the whole width, with its time and Forget on a line below. */
+@media(max-width:599px){
+#corrections li{flex-wrap:wrap;gap:0 10px;padding-top:8px;padding-bottom:2px}
+.said{flex-basis:100%}
+#corrections time{margin-right:auto}
+}
 #moreTold{margin-top:8px;min-height:36px;padding:4px 14px;font-size:14px;font-weight:400}
 
 @media(min-width:600px){:root{--pad:22px}main{padding:22px 24px 44px}.logo{height:44px}}
