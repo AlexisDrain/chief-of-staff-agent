@@ -128,6 +128,19 @@ class PageTest(unittest.TestCase):
         self.assertEqual(self.client.get("/api/graph").status_code, 400)
         self.assertEqual(self.client.get("/api/graph?day=someday").status_code, 400)
 
+    def test_person_is_found_and_an_unknown_or_long_name_is_refused(self):
+        found = self.client.get("/api/person?name=Call").json()
+        self.assertEqual((found["summary"]["name"], found["summary"]["plans"]), ("call", 0))
+        self.assertEqual(self.client.get("/api/person?name=Nobody").status_code, 404)
+        self.assertEqual(self.client.get("/api/person").status_code, 400)
+        self.assertEqual(self.client.get(f"/api/person?name={'x' * 101}").status_code, 400)
+
+    def test_logos_and_favicon_are_served(self):
+        for path in ["/favicon.png", "/kip-logo-dark.png", "/kip-logo-light.png"]:
+            response = self.client.get(path)
+            self.assertEqual((response.status_code, response.headers["content-type"]), (200, "image/png"))
+        self.assertIn("img-src 'self'", self.client.get("/").headers["content-security-policy"])
+
     def test_calendar_file_is_the_day_on_the_page(self):
         self.assertEqual(self.client.get(f"/calendar.ics?day={TODAY}").status_code, 409)
         self.post("/api/prep", {"day": TODAY})

@@ -7,8 +7,12 @@ body{margin:0;background:var(--ground);color:var(--ink);font:16px/1.45 "Segoe UI
 main{max-width:600px;margin:0 auto;padding:14px 12px 32px}
 h1,h2,h3,p,ul,ol,blockquote{margin:0;padding:0}
 header{display:flex;justify-content:space-between;align-items:center}
-#theme{min-height:36px;padding:4px 12px;font-size:14px;font-weight:400;border-color:var(--line)}
-h1{font-size:17px;font-weight:600;color:var(--soft)}
+#theme{width:44px;min-height:44px;padding:0;font-size:20px;font-weight:400;line-height:1;border-color:var(--line)}
+h1{font-size:17px;font-weight:600;color:var(--soft);line-height:0}
+/* The logo for the theme in use. The other one is not shown, so it is read out only once. */
+.logo{height:36px;width:auto}
+.logo.light,[data-theme=light] .logo.dark{display:none}
+[data-theme=light] .logo.light{display:inline}
 h2{font-size:21px;line-height:1.2;font-weight:650;letter-spacing:-.01em;text-wrap:balance}
 h3{font-size:15px;margin-top:16px}
 ul,ol{list-style:none}
@@ -46,8 +50,12 @@ main{position:relative}
 .chosen .dots i{background:var(--onmain)}
 .clashes .dots i{background:var(--clash)}
 .chosen.clashes .dots i{background:#b52a17}
-#peek{height:124px;margin-top:10px;padding-top:10px;border-top:1px solid var(--line);overflow:hidden;text-align:left;font-size:14px;line-height:1.35}
-#peek p{overflow:hidden;margin-top:4px;color:var(--soft);white-space:nowrap;text-overflow:ellipsis}
+#peek{margin-top:10px;padding-top:10px;border-top:1px solid var(--line);text-align:left;font-size:14px;color:var(--soft)}
+#peek b{color:var(--ink);font-weight:600}
+#peek .glance{margin-top:4px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;color:var(--ink)}
+#peek .more{margin-top:4px}
+#peek .clash{color:var(--clash);font-weight:600}
+#dateLine{display:none}
 
 .status:not(:empty){margin-top:10px;color:var(--soft);overflow-wrap:anywhere}
 .status.error:not(:empty){color:var(--clash)}
@@ -115,29 +123,57 @@ button.node.clashing{border-color:var(--clash);background:var(--clashbg);font-we
 button.node[aria-pressed=true]{background:var(--tint);font-weight:650}
 .choosing .node:not(.near),.choosing path:not(.near){opacity:.25!important}
 .choosing path.near{opacity:1}
+#back{margin-top:10px}
+#waiting{margin:8px 0 0;padding-left:20px;font-size:15px}
+#links button{margin-top:10px}
 #links:not(:empty){margin-top:14px;padding-top:12px;border-top:1px solid var(--line);font-size:15px}
 @media(max-width:599px){#graph{gap:16px}button.node{padding:5px 7px;font-size:13px}}
 
 #correctForm label{display:block;margin:4px 0 8px;color:var(--soft)}
 textarea{display:block;width:100%;margin-bottom:10px;padding:10px 12px;background:var(--ground);border:1px solid var(--soft);border-radius:10px;resize:vertical}
-#corrections li{padding:8px 0;border-top:1px solid var(--line);overflow-wrap:anywhere}
+/* What the user told: one line each, the newest first. */
+#corrections{margin-top:8px}
+#told{margin-top:22px}  /* clearly apart from Add something */
+#corrections li{display:flex;align-items:center;gap:10px;min-height:44px;margin:0 calc(-1*var(--pad));padding:0 var(--pad);border-top:1px solid var(--line);transition:background-color 1.4s ease-out}
+/* A note just added: tinted at once, then the tint fades. Without motion it just goes. */
+#corrections li.fresh{background:color-mix(in srgb,var(--main) 22%,var(--card));transition:none}
+@media(prefers-reduced-motion:reduce){#corrections li{transition:none}}
 #corrections li:first-child{border-top:0}
-#corrections .forget{min-height:32px;margin-top:6px;padding:3px 12px;font-size:13px;font-weight:400}
+.said{flex:1;min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;cursor:pointer;border-radius:4px}
+.said.open,.said:focus{white-space:normal;overflow-wrap:anywhere}
+#corrections time{flex:none;font-size:13px;color:var(--soft);white-space:nowrap;font-variant-numeric:tabular-nums}
+.tag{flex:none;padding:1px 7px;border:1px solid var(--soft);border-radius:8px;font-size:12px;color:var(--soft)}
+/* Quiet until the row is pointed at or reached with the keyboard. Always there on a touch screen. */
+#corrections .forget{flex:none;min-height:36px;padding:2px 6px;border-color:transparent;background:none;color:var(--soft);font-size:13px;font-weight:400;text-decoration:underline;text-underline-offset:3px;opacity:0}
+#corrections li:hover .forget,#corrections li:focus-within .forget{opacity:1}
+#corrections .forget:hover{color:var(--ink)}
+@media(hover:none){#corrections .forget{opacity:1}}
+/* On a phone the note gets the whole width, with its time and Forget on a line below. */
+@media(max-width:599px){
+#corrections li{flex-wrap:wrap;gap:0 10px;padding-top:8px;padding-bottom:2px}
+.said{flex-basis:100%}
+#corrections time{margin-right:auto}
+}
+#moreTold{margin-top:8px;min-height:36px;padding:4px 14px;font-size:14px;font-weight:400}
 
-@media(min-width:600px){:root{--pad:22px}main{padding:22px 24px 44px}}
+@media(min-width:600px){:root{--pad:22px}main{padding:22px 24px 44px}.logo{height:44px}}
 
 /* Desktop: the calendar stays open beside the day. */
 @media(min-width:900px){
-main{max-width:1240px;display:grid;grid-template-columns:348px minmax(0,1fr);grid-template-rows:auto auto auto auto auto 1fr;column-gap:24px}
+main{max-width:1240px;display:grid;grid-template-columns:348px minmax(0,1fr);grid-template-rows:auto auto auto auto auto auto 1fr;column-gap:24px}
 main>*{grid-column:2}
 header{grid-column:1/-1}
-#picker{position:sticky;top:22px;left:auto;grid-column:1;grid-row:2/7;align-self:start;width:auto;margin-top:14px;transform:none;box-shadow:none}
-#dateText::after{content:none}
-#prep{width:auto;min-width:300px}
+#picker{position:sticky;top:22px;left:auto;grid-column:1;grid-row:2/8;align-self:start;width:auto;margin-top:14px;transform:none;box-shadow:none}
+/* The calendar is always there, so the day needs no arrows or toggle: its name, date and Prep. */
+#prepForm{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px 20px;margin:14px 0 8px;text-align:left}
+#date{margin:0}
+#date>div{display:flex;align-items:baseline;flex-wrap:wrap;gap:4px 14px}
+#date .arrow,#dateText{display:none}
+#dateLine{display:inline;color:var(--soft)}
+#prep{width:auto;min-width:0;padding:8px 24px}
+#prepStatus{flex-basis:100%;margin-top:0}
 .slot{grid-template-columns:96px minmax(0,1fr)}
 .panel{padding-left:96px}
-.halves{display:grid;grid-template-columns:repeat(auto-fit,minmax(340px,1fr));gap:0 44px}
-#told h3{margin-top:4px}
 #correctForm button.main{width:auto;min-height:44px;font-size:16px}
 }
 [hidden]{display:none!important}

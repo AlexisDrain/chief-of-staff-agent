@@ -2,7 +2,7 @@
 const $ = id => document.getElementById(id);
 const draftBox = $('draftBox');
 const wide = matchMedia('(min-width:900px)');  // the same width as in style.css
-const clashDays = new Set();  // days prepared on this page that had a clash
+const clashDays = new Map();  // days prepared on this page that had a clash, with how many
 let working = false, domains = [], saved = [], today = '', month = '', dated = {}, weekly = {}, shown = null;  // shown: the day on the page, {date, name}
 
 function el(tag, cls, text) {
@@ -91,6 +91,8 @@ function card(c, clashing) {
 
 // The day in Cognee's graph: its times in order, what is linked to them, then the rest. No model.
 let drawn = null, chosen = '';
+let lastPrep = null, person = null;  // person: the name whose links are shown across all days, or null
+let known = new Set();  // the people and places in the graph on the page, for titled()
 const SVG = 'http://www.w3.org/2000/svg';
 
 function timeName(label) {  // "2026-12-17 15:00:00/2026-12-17 15:45:00", or only a date
@@ -126,11 +128,50 @@ function clashLinks(graph, prep) {
 }
 
 async function drawGraph(prep) {
+  lastPrep = prep;
+  person = null;
   const day = shown.date;
   let graph;
   try { graph = await call(`/api/graph?day=${day}`); } catch { graph = {nodes: [], edges: []}; }
-  if (day !== shown.date) return;  // the user went on to another day
-  const red = clashLinks(graph, prep), place = {}, boxes = {};
+  if (day !== shown.date || person) return;  // the user went on to another day or a person
+  $('graphTitle').textContent = 'How your memory connects this day';
+  $('graphNote').hidden = false;
+  $('personSummary').hidden = $('waiting').hidden = $('back').hidden = true;
+  render(graph, clashLinks(graph, prep));
+}
+
+// Everything one person is linked to, on any day. From the graph only, no model.
+async function openPerson(name) {
+  let found;
+  try { found = await call(`/api/person?name=${encodeURIComponent(name)}`); } catch (error) {
+    $('links').replaceChildren(el('p', '', error.message));
+    return;
+  }
+  person = name;
+  known = names(found.graph);
+  const {summary} = found, dayName = d => new Date(`${d}T12:00Z`).toLocaleDateString('en-US', {timeZone: 'UTC', weekday: 'short', month: 'short', day: 'numeric'});
+  $('graphTitle').textContent = `Everything about ${titled(summary.name)}`;
+  $('graphNote').hidden = true;
+  const parts = [`${summary.plans} linked plan${summary.plans === 1 ? '' : 's'}`];
+  if (summary.first) parts.push(summary.first === summary.last ? `Mentioned: ${dayName(summary.first)}` : `First mentioned: ${dayName(summary.first)}. Last mentioned: ${dayName(summary.last)}`);
+  if (summary.domains.length) parts.push(summary.domains.map(title).join(', '));
+  $('personSummary').textContent = parts.join(' · ');
+  $('personSummary').hidden = false;
+  // From the last prep on the page, so it costs nothing.
+  const waiting = (lastPrep ? lastPrep.commitments : []).filter(c => c.waiting.trim().toLowerCase() === summary.name.trim().toLowerCase());
+  $('waiting').replaceChildren(...waiting.map(c => el('li', '', `Waiting on you: ${c.what}${c.start ? ` (${when(c)})` : ''}`)));
+  $('waiting').hidden = !waiting.length;
+  $('back').textContent = `Back to ${shown.name}`;
+  $('back').hidden = false;
+  render(found.graph, new Set());
+  $('graphBox').scrollIntoView({block: 'nearest'});
+}
+
+function render(graph, red) {
+  const place = {}, boxes = {};
+  known = names(graph);
+  const across = !!person;  // times from many days
+  const timeText = label => across ? `${new Date(`${label.slice(0, 10)}T12:00Z`).toLocaleDateString('en-US', {timeZone: 'UTC', weekday: 'short', month: 'short', day: 'numeric'})}, ${timeName(label)}` : timeName(label);
   const near = n => {  // how far down the things it is linked to are
     const at = graph.edges.filter(e => e.source === n.id || e.target === n.id)
       .map(e => place[e.source === n.id ? e.target : e.source]).filter(p => p !== undefined);
@@ -138,12 +179,12 @@ async function drawGraph(prep) {
   };
   const columns = ['time', 'plan', 'detail'].map(name => {
     const nodes = graph.nodes.filter(n => n.column === name);
-    const rank = new Map(nodes.map(n => [n, name === 'time' ? n.label.slice(11) || '99' : near(n)]));
+    const rank = new Map(nodes.map(n => [n, name === 'time' ? (across ? n.label : n.label.slice(11) || '99') : near(n)]));
     nodes.sort((a, b) => rank.get(a) < rank.get(b) ? -1 : rank.get(a) > rank.get(b) ? 1 : 0);
     nodes.forEach((n, i) => place[n.id] = i / nodes.length);
     const column = el('div', 'column');
     column.append(...nodes.map(n => {
-      const box = boxes[n.id] = el('button', `node ${name === 'time' ? '' : color(n.domains.find(d => domains.includes(d)))}`, name === 'time' ? timeName(n.label) : n.label);
+      const box = boxes[n.id] = el('button', `node ${name === 'time' ? '' : color(n.domains.find(d => domains.includes(d)))}`, name === 'time' ? timeText(n.label) : titled(n.label));
       box.type = 'button';
       box.setAttribute('aria-pressed', false);
       box.classList.toggle('clashing', [...red].some(e => [e.source, e.target].includes(n.id)));
@@ -162,7 +203,7 @@ async function drawGraph(prep) {
   });
   svg.append(...[...lines].sort((a, b) => a.classList.contains('clashing') - b.classList.contains('clashing')));
   $('graph').replaceChildren(svg, ...columns);
-  $('graphBox').hidden = !graph.edges.length;
+  $('graphBox').hidden = !across && !graph.edges.length;
   $('oursNote').hidden = !graph.edges.some(e => e.ours);
   chosen = '';
   drawn = {graph, boxes, lines};
@@ -201,6 +242,14 @@ function mark() {
     line.append(el('b', '', name(e.source)), ` ${e.label} `, el('b', '', name(e.target)));
     return line;
   }));
+  // A person or place in the day view: offer everything about them, across all days.
+  const node = graph.nodes.find(n => n.id === chosen);
+  if (!person && node && node.column === 'detail') {
+    const open = el('button', '', `Everything about ${titled(node.label)}`);
+    open.type = 'button';
+    open.onclick = () => openPerson(node.label);
+    $('links').append(open);
+  }
 }
 
 // What is stored about one commitment, shown with the card it belongs to.
@@ -210,9 +259,11 @@ function source(c) {
   return box;
 }
 
-function stored(p) {
+// One stored passage. Under a day it leaves out that day's date, which is on the page already.
+// The line below keeps its date: that is when it was said.
+function stored(p, day) {
   const item = el('div', p.domain === 'correction' ? 'passage correction' : 'passage ' + color(p.domain));
-  item.append(el('p', '', p.text), el('small', '', `${p.title} (${p.source})`));
+  item.append(el('p', '', day ? glance(p.text, day, false) : p.text), el('small', '', `${p.title} (${p.source})`));
   return item;
 }
 
@@ -296,13 +347,13 @@ async function prep() {
   const day = shown;
   $('result').hidden = $('draft').hidden = true;
   refresh();  // the stored messages stay up while recalling
-  let clash = false;
+  let clash = 0;
   const ready = await work($('prepStatus'), `Recalling ${day.name} from memory. This takes about 10 seconds.`, async () => {
     const found = await call('/api/prep', {day: day.date});
     show(found);
-    clash = found.clashes.length > 0;
+    clash = found.clashes.length;
     drawGraph(found);
-    if (clash) clashDays.add(day.date); else clashDays.delete(day.date);
+    if (clash) clashDays.set(day.date, clash); else clashDays.delete(day.date);
     refresh();
     return 'Recalled';
   });
@@ -339,19 +390,79 @@ function forgetButton(c) {
   return button;
 }
 
+// What the user told, newest first: the latest three, or all of them.
+let allTold = false, fresh = '';
+function drawTold() {
+  const when = c => (c.title.match(/\d{4}-\d\d-\d\d( \d\d:\d\d)?/) || [''])[0];
+  // Newest first, and one just added before anything saved in the same minute.
+  const told = [...saved].sort((a, b) => when(b).localeCompare(when(a)) || (b.text === fresh) - (a.text === fresh));
+  $('toldTitle').textContent = `What you told Kip · ${told.length}`;
+  $('corrections').replaceChildren(...told.slice(0, allTold ? told.length : 3).map(c => {
+    const item = el('li'), said = el('span', 'said', c.text), stamp = when(c);
+    said.tabIndex = 0;
+    said.title = c.text;
+    said.onclick = () => said.classList.toggle('open');
+    item.append(said);
+    // A correction says so in its words; Cognee does not store it apart from something new.
+    if (/^correction\b/i.test(c.text)) item.append(el('span', 'tag', 'Correction'));
+    if (stamp) {
+      const time = el('time', '', shortTime(stamp));
+      time.dateTime = stamp.replace(' ', 'T');
+      item.append(time);
+    }
+    if (c.item) item.append(forgetButton(c));
+    if (fresh && c.text === fresh) {
+      item.classList.add('fresh');
+      setTimeout(() => item.classList.remove('fresh'), 600);  // then the tint fades, see style.css
+    }
+    return item;
+  }));
+  fresh = '';
+  $('moreTold').hidden = told.length <= 3;
+  $('moreTold').textContent = allTold ? 'Show fewer' : `Show all (${told.length})`;
+  $('moreTold').setAttribute('aria-expanded', allTold);
+  $('told').hidden = !told.length;
+}
+
+// "Tue 3:12 PM" in the last week, "Dec 8" before it.
+function shortTime(stamp) {
+  const day = new Date(`${stamp.slice(0, 10)}T12:00Z`);
+  if (stamp.slice(0, 10) <= later(today, -7)) return day.toLocaleDateString('en-US', {timeZone: 'UTC', month: 'short', day: 'numeric'});
+  const weekday = day.toLocaleDateString('en-US', {timeZone: 'UTC', weekday: 'short'});
+  return stamp.length > 10 ? `${weekday} ${clock(stamp.slice(11))}` : weekday;
+}
+
+// The people and places (the detail column) in a graph, as Cognee wrote them.
+function names(graph) {
+  return new Set(graph.nodes.filter(n => n.column === 'detail').map(n => n.label.trim().toLowerCase()));
+}
+
+// Names as they are written in Cognee's graph, lower case, shown with capitals. You stays You.
+// Small words stay small after the first, and so does a word after a hyphen: "Check-in with Dana".
+// Cognee drops apostrophes, so "nanas" is shown as "Nana's", but only when Nana is in the graph.
+const SMALL = new Set(['with', 'and', 'or', 'for', 'of', 'to', 'in', 'on', 'at', 'the', 'a', 'an', 'by']);
+function titled(name) {
+  if (name === 'You') return name;
+  let first = true;
+  return name.split(/(\s+|-)/).map((word, i, parts) => {
+    if (!/\p{L}/u.test(word)) return word;
+    const lower = word.toLowerCase();
+    if (lower.length > 3 && lower.endsWith('s') && !known.has(lower) && known.has(lower.slice(0, -1))) {
+      word = `${word.slice(0, -1)}'s`;
+    }
+    const keep = !first && (SMALL.has(lower) || parts[i - 1] === '-');
+    first = false;
+    return keep ? (SMALL.has(lower) ? lower : word) : word.charAt(0).toUpperCase() + word.slice(1);
+  }).join('');
+}
+
 async function showStart() {
   const start = await call('/api/start');
   saved = start.corrections;
   domains = start.domains;
   ({today, dated, weekly} = start);
   $('text').maxLength = start.limit;
-  $('corrections').replaceChildren(...start.corrections.map(c => {
-    const item = el('li', '', c.text);
-    item.append(el('small', '', c.title.split(', ').pop()));
-    if (c.item) item.append(forgetButton(c));
-    return item;
-  }));
-  $('told').hidden = !start.corrections.length;
+  drawTold();
   if (!shown) choose(later(today, 1));
   if (wide.matches) pick(true, false); else refresh();
 }
@@ -374,13 +485,60 @@ function amount(date) {
   return (count ? `${count} note${count > 1 ? 's' : ''}` : 'Nothing in memory') + (clashDays.has(date) ? ', clash found' : '');
 }
 
-// What memory says about a day, below the month.
+// Below the month: the day pointed at or chosen, how much memory holds, and a glance at three notes.
 function peek(date) {
-  const name = new Date(`${date}T12:00Z`).toLocaleDateString('en-US', {timeZone: 'UTC', weekday: 'long', month: 'short', day: 'numeric'});
-  const found = notes(date), more = found.length - 3;
-  $('peek').replaceChildren(el('b', '', `${name}: ${amount(date)}`), ...found.slice(0, 3).map(p => el('p', '', p.text)),
-    ...(more > 0 ? [el('p', '', `and ${more} more`)] : []));
+  const name = new Date(`${date}T12:00Z`).toLocaleDateString('en-US', {timeZone: 'UTC', weekday: 'short', month: 'short', day: 'numeric'});
+  const found = notes(date), count = found.length, clashes = clashDays.get(date);
+  const head = el('p', 'head');
+  head.append(el('b', '', name), ` · ${count ? `${count} note${count > 1 ? 's' : ''}` : 'Nothing in memory'}`,
+    ...(clashes ? [el('span', 'clash', ` · ${clashes} clash${clashes > 1 ? 'es' : ''}`)] : []));
+  $('peek').replaceChildren(head, ...found.slice(0, 3).map(p => {
+    const line = el('p', 'glance', glance(p.text, date));
+    line.title = p.text;
+    return line;
+  }), ...(count > 3 ? [el('p', 'more', `+ ${count - 3} more`)] : []));
 }
+
+// A note under the calendar, without the day the calendar already shows: "7:10 AM · My train gets in".
+// Display only. It removes 2026-12-17 and "on/this/next Thursday" for that day, and leads with a time.
+function glance(text, date, lead = true) {
+  const weekday = new Date(`${date}T12:00Z`).toLocaleDateString('en-US', {timeZone: 'UTC', weekday: 'long'});
+  let words = text
+    .replace(new RegExp(`(?:\\bon\\s+)?${date},?`, 'g'), ' ')
+    // Singular only: "on Thursdays" says it repeats, which the calendar does not show.
+    .replace(new RegExp(`\\b(?:(?:on|this|next|coming)\\s+)?${weekday}\\b(?!s),?`, 'gi'), ' ');
+  let time = '';
+  const clockAt = /(?:\b(?:at|from)\s+)?\b(\d{1,2})(?::([0-5]\d))?\s*([ap])\.?m\b|(?:\b(?:at|from)\s+)?\b([01]?\d|2[0-3]):([0-5]\d)\b|(?:\bat\s+)?\bnoon\b/i;
+  const found = lead && words.match(clockAt);  // without lead, the time stays where it is
+  if (found) {
+    let hour, minute;
+    if (found[1]) [hour, minute] = [+found[1] % 12 + (found[3].toLowerCase() === 'p' ? 12 : 0), +(found[2] || 0)];
+    else if (found[4]) [hour, minute] = [+found[4], +found[5]];
+    else [hour, minute] = [12, 0];
+    if (hour < 24) {
+      time = `${hour % 12 || 12}:${String(minute).padStart(2, '0')} ${hour < 12 ? 'AM' : 'PM'}`;
+      // "moved to 4pm" needs its time to make sense, so it stays there too.
+      const kept = !/^(?:at|from)\s/i.test(found[0]) && /\b(?:to|until|till|by)\s*$/i.test(words.slice(0, found.index));
+      if (!kept) words = words.replace(found[0], ' ');
+    }
+  }
+  for (let before = ''; before !== words;) {
+    before = words;
+    words = words
+      .replace(/\(\s*[,;]?\s*\)/g, ' ')            // "( )" left by a date in brackets
+      .replace(/\s+([,.;:!?)])/g, '$1')            // no space before punctuation
+      .replace(/([,;:])(?=\s*[,.;:!?)]|\s*$)/g, '') // a comma with nothing after it
+      .replace(/\s{2,}/g, ' ')
+      .replace(/\bby at\b/gi, 'by')                  // "by Thursday at 5pm" becomes "by 5pm"
+      .replace(/\b(?:on|this) (?=at\b)/gi, '')
+      .trim()
+      .replace(/^[,;:·\-–]+\s*/, '')
+      .replace(/\s+\b(?:on|at|by|this|for|from|until)$/i, '');
+  }
+  words = words.charAt(0).toUpperCase() + words.slice(1);
+  return time ? (words ? `${time} · ${words}` : time) : words;
+}
+
 
 // Six weeks from a Sunday, so the calendar keeps its height.
 function drawMonth(date) {
@@ -409,7 +567,7 @@ function drawMonth(date) {
 // Draws the day's messages and the calendar again: the day or what is known about it has changed.
 function refresh() {
   const found = notes(shown.date);
-  $('notes').replaceChildren(...found.map(stored));
+  $('notes').replaceChildren(...found.map(p => stored(p, shown.date)));
   $('before-prep').hidden = !found.length || !$('result').hidden;
   if ($('picker').hidden) return;
   drawMonth(shown.date);
@@ -431,7 +589,9 @@ function choose(date) {
   const near = {[today]: ' · Today', [later(today, 1)]: ' · Tomorrow'}[date] || '';
   shown = {date, name: say({weekday: 'long'})};
   $('dayName').textContent = shown.name;
+  $('notesTitle').textContent = `What Kip knows about ${shown.name}`;
   $('dateText').textContent = say({month: 'short', day: 'numeric', year: 'numeric'}) + near;
+  $('dateLine').textContent = $('dateText').textContent;
   $('prep').textContent = `Prep me for ${shown.name}`;
   $('result').hidden = true;
   status($('prepStatus'), '', '');
@@ -502,6 +662,7 @@ async function add(text) {
     day = answer.day;
     clashDays.clear();  // it may have changed any day
     $('correctForm').reset();
+    fresh = answer.remembered;  // shown with a tint at the top of the list, so the user sees it
     await showStart();
     // What is on the page was recalled before this was known.
     $('result').hidden = true;
@@ -527,7 +688,11 @@ $('copy').onclick = async () => {
 };
 function theme(name) {
   document.documentElement.dataset.theme = name;
-  $('theme').textContent = name === 'light' ? 'Dark mode' : 'Light mode';  // what a click gives
+  // The icon and words say what a click gives.
+  const next = name === 'light' ? 'dark' : 'light';
+  $('theme').textContent = next === 'dark' ? '☾' : '☀';
+  $('theme').setAttribute('aria-label', `Switch to ${next} mode`);
+  $('theme').title = `Switch to ${next} mode`;
 }
 $('theme').onclick = () => {
   const name = document.documentElement.dataset.theme === 'light' ? 'dark' : 'light';
@@ -556,3 +721,5 @@ setInterval(async () => {
 }, 3000);
 new ResizeObserver(connect).observe($('graph'));
 showStart().catch(error => status($('prepStatus'), 'error', error.message));
+$('back').onclick = () => drawGraph(lastPrep);
+$('moreTold').onclick = () => { allTold = !allTold; drawTold(); };

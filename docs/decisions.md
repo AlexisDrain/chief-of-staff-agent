@@ -150,3 +150,25 @@ The entries below are from the coding coach. The first two still apply to this a
   and the page, the MCP tool and the calendar file give a heads-up. It is not a clash: no red, no
   draft, and the graph is unchanged.
   Checkpoint `01M9Y067HCHQDY3S0WX4FAKA59`.
+
+## Show the user as one node in the day graph (2026-12-15)
+
+- **Tried:** the graph card drew Cognee's graph as stored.
+- **Learned:** the user appeared twice, as "me" (from "Me: ..." in the sources) and as "user"
+  (often from notes added on the page, "Me to my assistant: ...").
+- **Changed:** when the card is drawn, entities named exactly me, i, myself, user or the user become
+  one node called You, with all their links and parts of life. Duplicate links and links to itself are
+  dropped. Memory is unchanged. The cleaner fix is at the source: the same voice for added notes, or
+  a Cognee ontology with one Person "Me".
+  Checkpoint `01M9Y09F5YSSJJPE0KZXCDZ9AD`.
+
+## Show everything about one person across days (2026-12-15)
+
+- **Tried:** the graph card showed one day at a time.
+- **Learned:** a founder keeps up with people more than with days: investors, hires, customers,
+  team and family. Cognee's graph already links people to plans and plans to dates, so one person's
+  plans on every day can be read from it without a model.
+- **Changed:** choosing a person in the day's graph offers "Everything about" them: their plans on
+  any day, the dates, who else is involved, and a summary line, from the graph only. The day view
+  works as before. Added after the hackathon submission.
+  Checkpoint `01M9Y3KGKAAXSJSXT7PHYZS0WK`.

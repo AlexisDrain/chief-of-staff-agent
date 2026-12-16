@@ -31,14 +31,14 @@ from chief_of_staff.day import (
     tidy,
     tight,
 )
-from chief_of_staff.graph import day_graph
+from chief_of_staff.graph import day_graph, person_graph
 
 HOST = "127.0.0.1"
 PAGE = Path(__file__).resolve().parent / "page"
 MAX_BODY = 8_000  # bytes
 HEADERS = {
     "Content-Security-Policy": "default-src 'none'; script-src 'self'; style-src 'self'; "
-    "connect-src 'self'; img-src data:; base-uri 'none'; form-action 'none'; "
+    "connect-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'; "
     "frame-ancestors 'none'",
     "X-Content-Type-Options": "nosniff",
     "Referrer-Policy": "no-referrer",
@@ -183,6 +183,16 @@ def create_app(memory) -> Starlette:
 
         return await respond(request, read_graph())
 
+    async def person(request: Request) -> JSONResponse:
+        async def read_person() -> dict:
+            name = tidy(request.query_params.get("name"), "The name", 100)
+            found = person_graph(await memory.graph(), name)
+            if found is None:
+                raise BadRequest(f"Nothing in memory is linked to {name}.", 404)
+            return found
+
+        return await respond(request, read_person())
+
     async def calendar_file(request: Request) -> Response:
         # Made from the day on the page, so it costs no model call.
         if latest is None or request.query_params.get("day") != latest.day.isoformat():
@@ -202,8 +212,12 @@ def create_app(memory) -> Starlette:
             page_file("/", "index.html"),
             page_file("/style.css", "style.css"),
             page_file("/app.js", "app.js"),
+            page_file("/favicon.png", "favicon.png"),
+            page_file("/kip-logo-dark.png", "kip-logo-dark.png"),
+            page_file("/kip-logo-light.png", "kip-logo-light.png"),
             Route("/api/start", start),
             Route("/api/graph", graph),
+            Route("/api/person", person),
             Route("/calendar.ics", calendar_file),
             post("/api/prep", prep_day),
             post("/api/draft", write_draft),
