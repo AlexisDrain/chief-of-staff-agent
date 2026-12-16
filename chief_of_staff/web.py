@@ -37,7 +37,7 @@ PAGE = Path(__file__).resolve().parent / "page"
 MAX_BODY = 8_000  # bytes
 HEADERS = {
     "Content-Security-Policy": "default-src 'none'; script-src 'self'; style-src 'self'; "
-    "connect-src 'self'; img-src data:; base-uri 'none'; form-action 'none'; "
+    "connect-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'; "
     "frame-ancestors 'none'",
     "X-Content-Type-Options": "nosniff",
     "Referrer-Policy": "no-referrer",
@@ -207,6 +207,9 @@ def create_app(memory) -> Starlette:
             page_file("/", "index.html"),
             page_file("/style.css", "style.css"),
             page_file("/app.js", "app.js"),
+            page_file("/favicon.png", "favicon.png"),
+            page_file("/kip-logo-dark.png", "kip-logo-dark.png"),
+            page_file("/kip-logo-light.png", "kip-logo-light.png"),
             Route("/api/start", start),
             Route("/api/graph", graph),
             Route("/api/person", person),
